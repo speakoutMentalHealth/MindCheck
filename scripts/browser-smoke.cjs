@@ -191,6 +191,10 @@ async function run() {
       await page.locator('#homeSection.active').waitFor();
       // Opening tips should show a translated tip; save/remove controls remain available.
       await page.locator('[data-mc-nav-target="tipsSection"]').click();
+      const studentTips=page.getByRole('region',{name:'Practical tips for student stress'});
+      await studentTips.getByText('Calm down now',{exact:true}).click();
+      await studentTips.getByText(/name three things you see/).waitFor();
+      await studentTips.getByText('Calm down now',{exact:true}).click();
       assert((await page.locator('#tipText').innerText()).length>10,'missing wellness tip');
       assert(await page.locator('#tipSaveBtn').isVisible(),'Save tip missing');
       const priorTip=await page.locator('#tipText').innerText();
