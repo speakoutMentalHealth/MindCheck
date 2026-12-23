@@ -1,0 +1,29 @@
+name: MindCheck Community age-gated entry
+on:
+  pull_request:
+    paths:
+      - 'age-entry.html'
+      - 'community-entry.test.mjs'
+      - 'community-entry-browser.cjs'
+      - '.github/workflows/community-entry.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mindcheck-community-entry-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  age-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test community-entry.test.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node community-entry-browser.cjs

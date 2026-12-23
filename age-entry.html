@@ -139,6 +139,23 @@ changeCategory.addEventListener('click',()=>{
  const first=document.querySelector('[data-choice="adult"]');
  try{first.focus({preventScroll:true});}catch(_){first.focus();}
 });
+// COMMUNITY_ENTRY_BEGIN — route preference only; never an identity or age credential.
+function communityEntryDestination(actual,search){
+ if(actual==='youth')return 'youth.html';
+ if(actual!=='adult')return 'age-entry.html';
+ const params=new URLSearchParams(search);
+ if(params.getAll('entry').length!==1||[...params.keys()].length!==1)return 'index.html';
+ switch(params.get('entry')){
+  case 'checkin':return 'index.html?section=moodSection';
+  case 'buddy':return 'daily-life.html';
+  case 'assessments':return 'assessment-centre.html';
+  case 'calm':return 'index.html?section=homeSection';
+  case 'guide':return 'guide.html';
+  case 'report':return 'report.html';
+  default:return 'index.html';
+ }
+}
+// COMMUNITY_ENTRY_END
 form.addEventListener('submit',event=>{
  event.preventDefault();message.textContent='';
  const match=/^(\d{4})-(\d{2})-(\d{2})$/.exec(input.value);
@@ -149,9 +166,15 @@ form.addEventListener('submit',event=>{
  const age=today.getFullYear()-year-((today.getMonth()+1<month||(today.getMonth()+1===month&&today.getDate()<day))?1:0);
  const actual=age>=18?'adult':'youth';
  if(actual!==selected){selected=actual;document.querySelectorAll('[data-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.choice===actual)));message.textContent=actual==='adult'?'Your age places you in the 18+ section. Continuing there.':'Your age places you in the Under 18 section. Continuing there.';}
- try{sessionStorage.setItem('mc-age-entry-band',actual);sessionStorage.setItem('mc-age-entry-adult',actual==='adult'?'1':'0');sessionStorage.setItem('mc-age-entry-youth-group',actual==='youth'?(age<13?'child':'teen'):'');}catch(_){}
-try{sessionStorage.setItem('mc-launch-handoff-once',actual);}catch(_){}
- location.assign(actual==='adult'?'index.html':'youth.html');
+ const destination=communityEntryDestination(actual,location.search);
+ try{
+  sessionStorage.setItem('mc-age-entry-band',actual);
+  sessionStorage.setItem('mc-age-entry-adult',actual==='adult'?'1':'0');
+  sessionStorage.setItem('mc-age-entry-youth-group',actual==='youth'?(age<13?'child':'teen'):'');
+  if(destination.startsWith('index.html')||destination==='youth.html')sessionStorage.setItem('mc-launch-handoff-once',actual);
+  else sessionStorage.removeItem('mc-launch-handoff-once');
+ }catch(_){message.textContent='Your browser cannot save the age-entry session. Enable website session storage and try again.';return;}
+ location.assign(destination);
 });
 })();
 </script>
