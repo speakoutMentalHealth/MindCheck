@@ -11,6 +11,7 @@ on:
       - 'scripts/check_mindcheck_release.py'
       - 'scripts/check_javascript_syntax.py'
       - 'scripts/analytics-privacy.test.cjs'
+      - 'scripts/buddy-week-unit.cjs'
       - 'js/**'
       - 'css/mindcheck-launch-finish.css'
       - 'tests/mindcheck-launch.test.mjs'
@@ -36,5 +37,7 @@ jobs:
         run: node --test scripts/analytics-privacy.test.cjs
       - name: Verify MindCheck launch intro and age-routing compatibility
         run: node --test tests/mindcheck-launch.test.mjs
+      - name: Verify private seven-day reflection
+        run: node --test scripts/buddy-week-unit.cjs
       - name: Compile release-check script
         run: python3 -m py_compile scripts/check_mindcheck_release.py

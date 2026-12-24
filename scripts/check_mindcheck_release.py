@@ -13,7 +13,7 @@ i18n = (ROOT / "js/mindcheck-i18n.js").read_text(encoding="utf-8")
 sw = (ROOT / "sw.js").read_text(encoding="utf-8")
 css = (ROOT / "mc-theme.css").read_text(encoding="utf-8")
 failures = []
-EXPECTED_CACHE = "mc-v77-next-step-20261224"
+EXPECTED_CACHE = "mc-v78-private-week-20261224"
 
 def check(name, condition):
     print(("PASS" if condition else "FAIL") + ": " + name)
@@ -301,6 +301,10 @@ check("clinical phases explicitly unavailable", "In development · Not available
 check("unveiling page contains no health data form or service scripts", "<form" not in roadmap and re.findall(r'<script defer src="([^"]+)"', roadmap) == ["js/mindcheck-i18n.js", "js/language-switch.js"] and roadmap.count("<script") == 2)
 check("roadmap is cached", "'./mindcheck-ai.html'" in sw)
 check("public roadmap does not reference clinical lab", "clinical-lab" not in roadmap and "clinical-lab" not in sw)
+
+week_script = (ROOT / "js/mindcheck-week.js").read_text(encoding="utf-8")
+check("private week view is linked and precached", 'js/mindcheck-week.js?v=20261224-week' in (ROOT / "daily-life.html").read_text(encoding="utf-8") and "'./js/mindcheck-week.js?v=20261224-week'" in sw)
+check("week view has no network or new data writes", "fetch(" not in week_script and "localStorage.setItem" not in week_script and "sendBeacon" not in week_script)
 
 if failures:
     print("\n" + str(len(failures)) + " static release guard(s) failed.")
