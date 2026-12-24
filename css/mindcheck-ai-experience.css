@@ -123,7 +123,26 @@ body.mc-stage-welcome .mc-front-door .mc-front-discover-card.mc-front-ai-entry{t
 
 /* The dashboard retains its three balanced tools. The Guide is a native navigation option. */
 body.mc-home-compact .mc-home-footer .mc-home-guide-link{font-weight:750;color:#214f47!important;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:420px){
+@media(max-width:430px){
+  body.mc-home-compact #homeSection .mc-home-tools .mc-home-tool{
+    display:flex!important;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    min-width:0;
+    min-height:74px!important;
+    padding:8px 4px!important;
+    gap:4px!important;
+    text-align:center;
+  }
+  body.mc-home-compact #homeSection .mc-home-tools .mc-home-tool strong{
+    font-size:clamp(.73rem,2.5vw,.86rem)!important;
+    line-height:1.22!important;
+  }
+  body.mc-home-compact #homeSection .mc-home-tools .mc-home-tool small{
+    font-size:clamp(.64rem,2.04vw,.73rem)!important;
+    line-height:1.23!important;
+  }
   body.mc-home-compact #homeSection .mc-home-footer{
     display:grid!important;
     grid-template-columns:repeat(4,minmax(0,1fr));
