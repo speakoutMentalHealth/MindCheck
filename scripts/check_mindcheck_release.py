@@ -13,7 +13,7 @@ i18n = (ROOT / "js/mindcheck-i18n.js").read_text(encoding="utf-8")
 sw = (ROOT / "sw.js").read_text(encoding="utf-8")
 css = (ROOT / "mc-theme.css").read_text(encoding="utf-8")
 failures = []
-EXPECTED_CACHE = "mc-v78-guide-handoff-20261224"
+EXPECTED_CACHE = "mc-v79-premium-ai-20261224"
 
 def check(name, condition):
     print(("PASS" if condition else "FAIL") + ": " + name)
@@ -300,6 +300,7 @@ check("all three phase labels", all(label in roadmap for label in ("Phase 1 — 
 check("clinical phases explicitly unavailable", "In development · Not available for care" in roadmap and "Planned · Not active" in roadmap)
 check("unveiling page contains no health data form or service scripts", "<form" not in roadmap and re.findall(r'<script defer src="([^"]+)"', roadmap) == ["js/mindcheck-i18n.js", "js/language-switch.js"] and roadmap.count("<script") == 2)
 check("roadmap is cached", "'./mindcheck-ai.html'" in sw)
+check("AI design stylesheet cached and used by both public pages", "'./css/mindcheck-ai-experience.css?v=20261224-premium-ai'" in sw and "css/mindcheck-ai-experience.css?v=20261224-premium-ai" in roadmap and "css/mindcheck-ai-experience.css?v=20261224-premium-ai" in (ROOT / "guide.html").read_text(encoding="utf-8"))
 check("public roadmap does not reference clinical lab", "clinical-lab" not in roadmap and "clinical-lab" not in sw)
 
 if failures:
