@@ -7,6 +7,12 @@ on:
   # Generated Pages jobs do not always emit a compatible workflow_run event.
   push:
     branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/community-live-audit.yml'
+      - 'scripts/community-live-audit.cjs'
+      - 'scripts/community-live-audit.test.cjs'
+      - 'sw.js'
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -20,10 +26,24 @@ permissions:
   contents: read
 
 jobs:
+  verify-audit-contract:
+    name: Verify local audit integrity contract (no live requests)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/community-live-audit.test.cjs
+
   check-live-community:
     if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     name: Verify published adult Community assets (read-only)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +62,7 @@ jobs:
   check-live-mobile:
     if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     name: Check iPhone-width design, filters and read-only forum
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
