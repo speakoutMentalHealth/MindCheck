@@ -1,6 +1,7 @@
 // Offline planning evidence register. Not an authorization mechanism.
 // No patient data, credentials, real evidence uploads, model calls or deployment.
 import {clinicalCapabilities,clinicalReleaseDecision} from './pilot.mjs';
+import {candidateReviewRegister} from './candidate-review.mjs';
 const gate=(id,owner,evidence)=>Object.freeze({id,owner,evidence,status:'not-verified'});
 export const clinicalGates=Object.freeze([
  gate('intended-use','qualified clinical lead','Signed intended use and limitations, responsible clinician and target adult population'),
@@ -18,6 +19,7 @@ export function clinicalReadinessReport(){
  return Object.freeze({
   mode:'fictional-engineering-only',
   gates:clinicalGates,
+  candidateReview:candidateReviewRegister(),
   clinicalRelease:Object.freeze(clinicalCapabilities.map(capability=>Object.freeze({capability,decision:clinicalReleaseDecision(capability,'production')}))),
   realClinicalPilot:'blocked',
   advancedIntelligence:'planned-not-authorized',
