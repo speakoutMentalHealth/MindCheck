@@ -18,7 +18,7 @@ try{
   await p.goto(origin+'guide.html?topic=mood');await p.locator('#mcGuideAnswer').waitFor({state:'visible'});
   assert((await p.locator('#mcGuideAnswer').innerText()).trim().length>20,'prepared answer present');
   assert.equal(calls.length,0,'guide must not auto-send requests');
-  assert.equal(await p.locator('#mcGuidePathways button').count(),4);
+  assert.equal(await p.locator('#mcGuidePathways button').count(),4);assert.equal(await p.locator('.mc-guide-layout').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width>700?2:1,'responsive guide columns');assert(await p.locator('#mcGuidePathways button').first().evaluate(e=>e.getBoundingClientRect().height>=44),'pathway touch target');
   assert.equal(await p.locator('#mcGuideTopics button').count(),6);
   assert.equal(await p.locator('#mcGuideUrgent').getAttribute('href'),'suicide-support.html');
   for(const [id,href] of [['everyday-plan','daily-life.html'],['screening-choice','assessment-centre.html'],['visit-prep','clinical-assessment-guide.html'],['support-options','resources.html']]){
