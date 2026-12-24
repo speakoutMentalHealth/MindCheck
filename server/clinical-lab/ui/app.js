@@ -1,5 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
+(function(){
+if(location.protocol!=='http:'||location.hostname!=='127.0.0.1'){
+ $('status').textContent='This fictional rehearsal is available only on the local development computer.';
+ document.querySelectorAll('button,select').forEach(b=>b.disabled=true);return;
+}
 let busy=false,state;
 const pretty=s=>s.replace(/^(fictional-|demo-)/,'').replaceAll('-',' ');
 const statuses={ 'not-submitted':'Not submitted','awaiting-review':'Waiting for professional review',reviewed:'Fictional review complete',returned:'Returned for participant review','not-prepared':'No handoff prepared',prepared:'Handoff proposed; requires separate consent','fictional-handoff':'Fictional handoff rehearsed','not-scheduled':'No follow-up rehearsed','fictional-follow-up':'Fictional follow-up rehearsed'};
@@ -34,3 +39,5 @@ async function act(command){
 document.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>act({action:'switch-role',role:b.dataset.role})));
 $('select-case').addEventListener('click',()=>act({action:'select-case',fixtureId:$('case').value}));$('reset').addEventListener('click',()=>act({action:'reset'}));
 (async()=>{try{const response=await fetch('/api/state');if(!response.ok)throw Error();state=await response.json();$('status').textContent='Ready to rehearse with fictional information.';render();}catch{$('status').textContent='Preview unavailable.';document.querySelectorAll('button,select').forEach(b=>b.disabled=true);}})();
+
+})();
