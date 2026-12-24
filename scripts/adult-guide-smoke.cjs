@@ -12,9 +12,13 @@ for(const [width,height] of [[320,568],[390,600],[430,740]]){
  await p.goto(origin+'age-entry.html');await p.locator('[data-choice="adult"]').click();await p.locator('#birthdate').fill('2012-04-01');await p.locator('#continue').click();await p.waitForURL('**/youth.html');
  assert.equal(await p.locator('#everyday .card').count(),4);await p.locator('[data-section-link="everyday"]').click();assert.equal(await p.locator('#everyday').isVisible(),true);await p.locator('.youth-language-tools summary').click();await p.locator('#mcYouthLanguage').selectOption('fr');assert.match(await p.locator('#everyday h2').innerText(),/habitudes/);assert.match(await p.locator('#everyday [data-youth-i18n="schoolBody"]').innerText(),/enseignant/);await p.locator('#mcYouthLanguage').selectOption('en');assert.match(await p.locator('#everyday h2').innerText(),/Little skills/);
  assert.equal(posts,0);
- await p.goto(origin+'guide.html');await p.waitForURL('**/age-entry.html');
- await p.locator('[data-choice="adult"]').click();await p.locator('#birthdate').fill('1990-04-01');await p.locator('#continue').click();await p.waitForURL('**/index.html');
- await p.goto(origin+'guide.html');await p.locator('#mcGuideTopics button').first().waitFor();
+ await p.goto(origin+'mindcheck-ai.html');await p.getByRole('link',{name:'Explore the guide'}).click();await p.waitForURL('**/age-entry.html?next=guide');
+ assert.equal(await p.locator('#mcLaunchIntro').isVisible(),false);
+ await p.locator('[data-choice="adult"]').click();await p.locator('#birthdate').fill('2012-04-01');await p.locator('#continue').click();await p.waitForURL('**/youth.html');
+ await p.goto(origin+'guide.html?topic=privacy');await p.waitForURL('**/age-entry.html?next=guide&topic=privacy');
+ await p.locator('[data-choice="adult"]').click();await p.locator('#birthdate').fill('1990-04-01');await p.locator('#continue').click();await p.waitForURL('**/guide.html?topic=privacy');
+ await p.locator('#mcGuideTopics button').first().waitFor();assert.equal(await p.locator('[data-guide-topic="privacy"]').getAttribute('aria-pressed'),'true');
+ await p.goto(origin+'mindcheck-ai.html');await p.getByRole('link',{name:'Explore the guide'}).click();await p.waitForURL('**/guide.html');
  assert.equal(await p.locator('#mcGuideTopics button').count(),6);assert.equal(await p.locator('#mcAdultWellnessTitle').count(),1);assert.equal(await p.locator('#mcAdultWellnessTitle + p + div article').count(),4);await p.locator('#mcLanguageSelect').selectOption('fr');await p.waitForFunction(()=>document.getElementById('mcAdultWellnessTitle').textContent.includes('adultes'));assert.match(await p.locator('[data-adult-i18n="sleepBody"]').innerText(),/caféine/);await p.locator('#mcLanguageSelect').selectOption('en');await p.waitForFunction(()=>document.getElementById('mcAdultWellnessTitle').textContent.includes('adults'));
  for(const b of await p.locator('#mcGuideTopics button').all()){await b.click();assert(await p.locator('#mcGuideAnswer').innerText());}
  assert.equal(await p.locator('#mcGuideAI').isVisible(),false);
@@ -24,6 +28,7 @@ for(const [width,height] of [[320,568],[390,600],[430,740]]){
  assert.deepEqual(await p.evaluate(async()=>(await axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}})).violations.filter(v=>['serious','critical'].includes(v.impact)).map(v=>v.id)),[]);
  await c.close();console.log('PASS DOB entry, youth isolation, adult guide and accessibility '+width);
 }
+const redirect=await browser.newContext({serviceWorkers:'block'});await redirect.route('https://**/*',r=>r.abort());const rp=await redirect.newPage();await rp.goto(origin+'age-entry.html?next=https%3A%2F%2Fexample.invalid&topic=privacy');await rp.locator('[data-choice="adult"]').click();await rp.locator('#birthdate').fill('1990-04-01');await rp.locator('#continue').click();await rp.waitForURL('**/index.html');await rp.goto(origin+'age-entry.html?next=guide&topic=https%3A%2F%2Fexample.invalid');await rp.locator('[data-choice="adult"]').click();await rp.locator('#birthdate').fill('1990-04-01');await rp.locator('#continue').click();await rp.waitForURL('**/guide.html');await redirect.close();console.log('PASS invalid destinations ignored');
 for(const path of ['privacy.html','terms.html','suicide-support.html','kiddies.html']){
  const c=await browser.newContext({serviceWorkers:'block'}),p=await c.newPage();
  await p.goto(origin+path);assert.notEqual(new URL(p.url()).pathname,'/age-entry.html');await c.close();
