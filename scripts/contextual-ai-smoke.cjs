@@ -12,8 +12,9 @@ try{
   await c.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
   await c.route('https://mindcheck-guide.speakout-platform-api.workers.dev/**',r=>{calls.push(r.request().postData());return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({source:'gemini',answer:'Open the guide and choose an option.'})})});
   const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.goto(origin+'guide.html');await p.waitForURL('**/age-entry.html');
-  await p.locator('[data-choice="adult"]').click();await p.locator('#birthdate').fill('1990-04-01');await p.locator('#continue').click();await p.waitForURL('**/index.html');
+  await p.goto(origin+'guide.html');await p.waitForURL('**/age-entry.html?next=guide');
+  assert.equal(await p.locator('#mcLaunchIntro').isVisible(),false,'guide handoff skips decorative arrival only');
+  await p.locator('[data-choice="adult"]').click();await p.locator('#birthdate').fill('1990-04-01');await p.locator('#continue').click();await p.waitForURL('**/guide.html');
   await p.goto(origin+'guide.html?topic=mood');await p.locator('#mcGuideAnswer').waitFor({state:'visible'});
   assert((await p.locator('#mcGuideAnswer').innerText()).trim().length>20,'prepared answer present');
   assert.equal(calls.length,0,'guide must not auto-send requests');
