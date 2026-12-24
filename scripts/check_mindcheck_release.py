@@ -298,7 +298,7 @@ roadmap = (ROOT / "mindcheck-ai.html").read_text(encoding="utf-8")
 check("three phase roadmap linked", 'href="mindcheck-ai.html"' in (ROOT / "guide.html").read_text(encoding="utf-8"))
 check("all three phase labels", all(label in roadmap for label in ("Phase 1 — MindCheck AI", "Phase 2 — Clinical AI", "Phase 3 — Advanced intelligence")))
 check("clinical phases explicitly unavailable", "In development · Not available for care" in roadmap and "Planned · Not active" in roadmap)
-check("unveiling page contains no form or scripts", "<form" not in roadmap and "<script" not in roadmap)
+check("unveiling page contains no health data form or service scripts", "<form" not in roadmap and re.findall(r'<script defer src="([^"]+)"', roadmap) == ["js/mindcheck-i18n.js", "js/language-switch.js"] and roadmap.count("<script") == 2)
 check("roadmap is cached", "'./mindcheck-ai.html'" in sw)
 check("public roadmap does not reference clinical lab", "clinical-lab" not in roadmap and "clinical-lab" not in sw)
 
