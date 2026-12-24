@@ -122,3 +122,12 @@ body.mc-stage-welcome .mc-front-door .mc-front-discover-card.mc-front-ai-entry{t
 .mc-home-compact .mc-home-ai-tool .mc-home-tool-icon{background:#e6eee2;color:#315648}
 .mc-front-ai-entry:focus-visible,.mc-home-ai-tool:focus-visible{outline:3px solid #377567;outline-offset:4px}
 @media(max-width:420px){.mc-ai-header,.mc-guide-page .mc-guide-brand{align-items:flex-start;gap:10px;padding:10px}.mc-ai-section-nav{width:100%}.mc-ai-section-nav a{flex:1;justify-content:center}}
+
+/* Keep all four existing-and-new dashboard destinations in one compact row. */
+body.mc-home-compact #homeSection .mc-home-tools:has(#mcHomeGuideLink){grid-template-columns:repeat(4,minmax(0,1fr))!important}
+@media(max-width:600px){
+ body.mc-home-compact #homeSection .mc-home-tools:has(#mcHomeGuideLink){gap:6px!important}
+ body.mc-home-compact #homeSection .mc-home-tools:has(#mcHomeGuideLink) .mc-home-tool{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;min-width:0!important;min-height:88px!important;padding:8px 3px!important;gap:3px!important;text-align:center!important}
+ body.mc-home-compact #homeSection .mc-home-tools:has(#mcHomeGuideLink) .mc-home-tool strong{font-size:clamp(.67rem,2.2vw,.82rem)!important;line-height:1.22!important;letter-spacing:-.035em!important;overflow-wrap:normal!important;max-width:100%}
+ body.mc-home-compact #homeSection .mc-home-tools:has(#mcHomeGuideLink) .mc-home-tool small{font-size:clamp(.60rem,1.95vw,.72rem)!important;line-height:1.23!important;max-width:100%}
+}
