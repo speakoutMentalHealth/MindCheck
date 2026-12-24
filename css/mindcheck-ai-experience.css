@@ -110,13 +110,15 @@
 .mc-guide-page .mc-guide-wellness article:nth-child(2n){background:#f0edf7;border-color:#e5dfec}
 .mc-roadmap-page .phase .action,.mc-guide-page .mc-guide-answer #mcGuideLink{background:#214f47;border-radius:14px;box-shadow:none}
 .mc-roadmap-page .notice,.mc-guide-page #mcGuideBoundary{background:#e6eee2}
-.mc-front-ai-entry{display:flex;align-items:center;gap:12px;min-height:64px;margin-top:12px;padding:12px 16px;border:1px solid #dce3dc;border-radius:20px;background:#fffefa;color:#173f3c!important;text-decoration:none!important;text-align:left}
-.mc-front-ai-entry strong,.mc-front-ai-entry small{display:block;line-height:1.35}
-.mc-front-ai-entry strong{font-size:.98rem}
-.mc-front-ai-entry small{color:#586e67;font-size:.8rem;margin-top:3px}
-.mc-ai-entry-symbol{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:14px;background:#e6eee2;color:#315648;font-size:1.4rem}
-.mc-ai-entry-arrow{margin-left:auto;font-size:1.4rem;color:#315648}
+.mc-guide-page .mc-quality-skip{color:#fffef6!important;background:#234c38!important}
+body.mc-stage-welcome .mc-front-door .mc-front-discover-grid:has(#mcWelcomeGuideLink){grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
+body.mc-stage-welcome .mc-front-door .mc-front-discover-card.mc-front-ai-entry{text-decoration:none!important}
+@media(max-width:420px){
+ body.mc-stage-welcome .mc-front-door .mc-front-discover-grid:has(#mcWelcomeGuideLink){gap:6px!important}
+ body.mc-stage-welcome .mc-front-door .mc-front-discover-grid:has(#mcWelcomeGuideLink) .mc-front-discover-card{min-width:0;padding:7px 3px!important;min-height:76px!important}
+ body.mc-stage-welcome .mc-front-door .mc-front-discover-grid:has(#mcWelcomeGuideLink) .mc-front-discover-card strong{font-size:.7rem!important;white-space:normal!important;text-align:center}
+}
 .mc-home-compact .mc-home-ai-tool{color:#173f3c;text-decoration:none;background:#fffefa;border-color:#dce3dc}
 .mc-home-compact .mc-home-ai-tool .mc-home-tool-icon{background:#e6eee2;color:#315648}
 .mc-front-ai-entry:focus-visible,.mc-home-ai-tool:focus-visible{outline:3px solid #377567;outline-offset:4px}
-@media(max-width:420px){.mc-ai-header,.mc-guide-page .mc-guide-brand{align-items:flex-start;gap:10px;padding:10px}.mc-ai-section-nav{width:100%}.mc-ai-section-nav a{flex:1;justify-content:center}.mc-front-ai-entry{margin-top:10px;padding:10px 12px}}
+@media(max-width:420px){.mc-ai-header,.mc-guide-page .mc-guide-brand{align-items:flex-start;gap:10px;padding:10px}.mc-ai-section-nav{width:100%}.mc-ai-section-nav a{flex:1;justify-content:center}}
