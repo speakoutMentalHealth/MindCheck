@@ -13,7 +13,7 @@ i18n = (ROOT / "js/mindcheck-i18n.js").read_text(encoding="utf-8")
 sw = (ROOT / "sw.js").read_text(encoding="utf-8")
 css = (ROOT / "mc-theme.css").read_text(encoding="utf-8")
 failures = []
-EXPECTED_CACHE = "mc-v76-autoorbit-20261104"
+EXPECTED_CACHE = "mc-v77-next-step-20261224"
 
 def check(name, condition):
     print(("PASS" if condition else "FAIL") + ": " + name)
@@ -46,6 +46,9 @@ for asset in ("js/mindcheck-premium-nav.js","mindcheck-premium-nav.css","mindche
 check("service worker caches current CSS", "'./mc-theme.css'" in sw)
 check("service worker caches locale JS", "'./js/mindcheck-i18n.js'" in sw)
 check("service worker cache version rotated", EXPECTED_CACHE in sw and "mc-v50-contextual-ai-20261024" not in sw)
+check("next-step release invalidates previous cache", "mc-v76-autoorbit-20261104" not in sw)
+for asset in ("css/adult-guide.css", "js/guide-content.js", "js/mindcheck-guide.js"):
+    check("next-step versioned offline asset "+asset, "./"+asset+"?v=20261224-next-step" in sw and (ROOT/asset).is_file())
 journey = (ROOT / "js/mindcheck-journey.js").read_text(encoding="utf-8")
 check("mood history labels in six languages", all(f"{code}:{{previous:" in journey for code in ("en", "ha", "ig", "yo", "pcm", "fr")))
 check("mood history uses translated labels", "translatedMood.moods[Number(item.mood_value)]" in journey)
@@ -289,6 +292,15 @@ check("breathing reduced motion", "prefers-reduced-motion:reduce" in breath_css)
 check("breathing animation", "requestAnimationFrame(tick)" in breath_js)
 check("breathing pause/reset", "function pause()" in breath_js and "mcBreathingReset" in breath_js)
 check("breathing accessible disclosure", '<details class="mc-calm-accordion">' in html and "<summary>" in html)
+
+# Public unveiling must not expose clinical lab files or imply clinical availability.
+roadmap = (ROOT / "mindcheck-ai.html").read_text(encoding="utf-8")
+check("three phase roadmap linked", 'href="mindcheck-ai.html"' in (ROOT / "guide.html").read_text(encoding="utf-8"))
+check("all three phase labels", all(label in roadmap for label in ("Phase 1 — MindCheck AI", "Phase 2 — Clinical AI", "Phase 3 — Advanced intelligence")))
+check("clinical phases explicitly unavailable", "In development · Not available for care" in roadmap and "Planned · Not active" in roadmap)
+check("unveiling page contains no form or scripts", "<form" not in roadmap and "<script" not in roadmap)
+check("roadmap is cached", "'./mindcheck-ai.html'" in sw)
+check("public roadmap does not reference clinical lab", "clinical-lab" not in roadmap and "clinical-lab" not in sw)
 
 if failures:
     print("\n" + str(len(failures)) + " static release guard(s) failed.")

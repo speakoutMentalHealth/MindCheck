@@ -61,3 +61,15 @@ test('assessment safety disclaimer is allowed without permitting appended medica
   const result=await createHandler(async()=>answer)(request(assessment),env);assert.equal((await result.json()).reason,'output');
  }
 });
+
+test('purpose-based navigation topics use approved public facts only and preserve adult authorization',async()=>{
+ const ids=['everyday-plan','screening-choice','visit-prep','support-options'];let generated=0;
+ const handler=createHandler(async(_e,fact,language)=>{generated++;assert.equal(language,'en');assert.equal(typeof fact,'string');assert(fact.length>30);assert(!fact.includes('PRIVATE-SYNTHETIC-TEST'));return 'Open the guide to review the available options.';});
+ for(const question of ids){
+  const body={question,language:'en',adult:true};
+  const denied=await handler(request(body,{headers:{Authorization:''}}),env);assert.equal((await denied.json()).reason,'authorization');
+  const accepted=await handler(request(body),env);assert.equal((await accepted.json()).source,'gemini');
+  const privateInput=await handler(request({...body,journal:'PRIVATE-SYNTHETIC-TEST'}),env);assert.equal(privateInput.status,400);
+ }
+ assert.equal(generated,ids.length);
+});
