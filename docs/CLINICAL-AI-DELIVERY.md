@@ -56,3 +56,24 @@ The local preview cannot substitute for verified provider roles, record-level ba
 The offline `readiness.mjs` register identifies ten independent evidence gates and the responsible reviewer roles. All are deliberately **not verified**. It cannot accept an approval flag, grant authorization or activate a provider. `readiness.test.mjs` tests all live capability denials, strict source fidelity, rejection of invented fields and missing results, and human-review/consent boundaries. These synthetic assertions do not establish clinical performance or validate an instrument. No real trial or external provider is connected.
 
 Phase 2 pilot order: (1) sign intended use and clinical leadership; (2) review instruments and consent/authorization architecture; (3) implement a separate encrypted, record-scoped service and approved provider adapter, with privacy review and no public access; (4) independent safety/security evaluation and verified referral workflows; (5) authorized, monitored adult pilot with stop criteria. Do not proceed to phase 3 longitudinal or predictive features until the pilot's clinical utility, safety, equity and governance acceptance is independently documented. 
+
+## Fourth engineering boundary: scoped fictional records and consent enforcement
+
+`server/clinical-lab/record-boundary.mjs` adds a separate, synchronous, offline authorization rehearsal with three fixed fictional records and two fictional reviewers. It is deliberately not connected to the existing preview HTTP server, public assets, AI provider, database or identity services. Roles are derived exclusively from fixed fixture relationships; caller-provided roles, arbitrary record IDs, free text and production activation arguments are not accepted. The labels are not credentials, sessions or proof of identity.
+
+The rehearsal verifies the following behavior:
+- Only a fictional record owner can grant/withdraw review consent, submit a packet or separately approve a handoff.
+- An assigned fictional reviewer may read a packet only after consent AND submission. Other records and unactioned records are denied without disclosing their existence or revision.
+- Changed or malformed structured output invalidates an earlier source check; human review must follow a valid check. Incomplete and manual-review fixtures cannot enter handoff rehearsal.
+- Withdrawal/return removes access immediately. Consent withdrawal clears review, handoff and follow-up state; re-granting consent does not restore old authorizations. Stale or replayed commands cannot overwrite a newer transition.
+- Per-record revision checks, immutable views, separate rehearsal instances and owner-only fictional event history demonstrate boundaries. No patient inputs, scores from clinical instruments, external calls or real referrals are generated.
+
+Run `node --test server/clinical-lab/*.test.mjs`. These are synthetic behavior tests, not evidence of real identity verification, persistent security, concurrent transactional storage, clinical accuracy, privacy approval or readiness for a clinical pilot. Previously defined live clinical and advanced intelligence gates remain blocked. In a separately approved service, trusted authentication and role assignment, durable record-level authorization, atomic consent/version checks, tamper-evident audit, retention and deletion controls must be independently implemented and reviewed before using any real information.
+
+### Next operational handoff
+
+**Applied guide:** Retain the existing fixed-topic Gemini guide and its independently verified-adult portal handoff. The production eligible-adult verification must be performed by an authorized operator and consenting independently verified adult test account (see `docs/MINDCHECK-LAUNCH-SIGNOFF-2026-11-03.md`). Record only a successful generated-source label or bounded fallback reason, timestamp and non-sensitive test evidence. Do not send journal text, screening data, identity documents or patient information; do not change settings or bypass verified access to obtain a response.
+
+**Clinical lead:** Confirm the intended adult population and use; nominate the accountable clinical lead and review team; approve the exact screening instrument inventory, permitted wording, scoring and interpretation limitations; approve human review, referral and safety procedures. Reviewers should document approval or hold against each of the existing ten evidence gates. No actual clinical instrument, provider integration or clinical protocol is selected by this lab.
+
+**Engineering:** Following the independent approvals, build a separately reviewed restricted service with a trusted authentication boundary, durable authorization and consent enforcement, versioned instrument registry, restricted provider adapter, independent evaluation, and rollback/stop controls. Do not expose the fictional lab or treat its passing tests as clinical approval.
