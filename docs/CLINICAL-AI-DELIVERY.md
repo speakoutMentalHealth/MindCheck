@@ -1,0 +1,37 @@
+# MindCheck Clinical AI — staged release contract
+
+Target: engineering demonstration by 31 December 2026; real-patient clinical release only after independent approvals and evidence. This draft is not a clinical device, live clinical service, AI clinical integration or release authorization.
+
+## Reuse the existing foundation
+
+Maintain the current assessment centre, public guide and training companion. Reuse the existing Gemini Worker only for its existing education scope after verifying the deployed version and trusted adult entitlement integration. Never pass questionnaire responses, clinical notes, mood values or identifiers to that endpoint. The existing hybrid verified-adult guide contract remains controlling; do not bypass or set browser DOB/adult flags as proof of age. Existing referral preparation guidance is not a live referral service.
+
+## Implementation sequence and acceptance evidence
+
+| Workstream | Build | Evidence required before real use |
+|---|---|---|
+| Identity and privacy | Adult eligibility/consent workflow, trusted issuer, server-side role authorization, retention/deletion, audit | Verified provider contract, data-flow map, DPIA/privacy review, authorization and isolation tests |
+| Screening | Instrument registry with permitted wording/licence/version, deterministic scorer, completion rules; AI only navigation and explanations | Clinician-approved exact instrument and scoring, golden fixtures, native-language review, accessibility |
+| AI guide | Approved content, narrow endpoint schemas, redaction, no-store, rate limits, model pin, fallback | Approved provider terms and disclosure, access and failure tests; no arbitrary symptom chat |
+| Clinical summary | Structured review packet, source provenance, review and correction controls | Synthetic accuracy tests then authorized representative evaluation; explicit clinician sign-off |
+| Professional portal | Verified provider roles, case assignment, consent-limited access, review/override audit | Role isolation, consent revocation, incident response, qualified professional authorization |
+| Safety and referrals | Clinician-authored safety resources; verified provider availability, consent-based handoff and fallback | Signed response protocols, responsible contacts, verified routing and response; no AI-only risk decision |
+| Multilingual | Reviewed content, separately tested explanations, low-bandwidth fallback | Native language and clinical reviewer acceptance for each enabled language |
+| Monitoring and research | Consent-based follow-up; approved aggregate reporting | Ethics/privacy review, clinical utility and subgroup evaluation, re-identification risk checks |
+| Rollout | Separate staging, versioned release, rollback and kill switch | All gates signed, regulator pathway confirmed as applicable, no critical unresolved defects |
+
+## Operator and clinical responsibilities
+
+- Owner: confirm authorised Cloudflare/Gemini access, privacy terms, and appropriate adult identity-verification option; approval before acquiring paid services.
+- Named clinical lead: approve intended use, instrument licences/scoring, clinical content, safety/escalation protocols, appropriate performance thresholds, review and override procedure; no software engineer substitutes for clinical review.
+- Partner facilities: verify accepted workflows, contact methods and response hours; no unconfirmed referrals.
+- Privacy/legal reviewers: determine lawful basis, sensitive-data processing, cross-border provider terms, retention/deletion, security and regulatory classification. Confirm ethics approvals for research/pilot where applicable.
+- Engineering: source audit, modules, automated evaluation, controlled staging, deployment readiness and evidence ledger; never claim clinical validation on the strength of unit tests.
+
+## First implemented engineering boundary
+
+`server/clinical-lab/pilot.mjs` is an isolated, offline-only server module with a closed set of fictional fixture IDs. It produces deterministic test packets and explicitly denies all production/staging clinical capabilities. No real questionnaire, clinical scoring, interpretation, referral, model call, data storage, public route or deployment is included. `node --test server/clinical-lab/pilot.test.mjs` exercises denial, fixture whitelist, provenance, missing-result handling, and offline behavior. The dedicated CI is test-only. Future clinical features must be independently gated; never modify this laboratory into a public route.
+
+## Clinical activation decision
+
+BLOCKED: no real personal/health data, generated clinical summaries, appointments, clinical recommendations, automatic triage, youth data, public clinical functionality or connected model calls under this draft. A demonstration can use fictional data only. No changes to live deployment or provider settings.
