@@ -14,6 +14,7 @@ const assert=require('node:assert/strict');
   page.on('request',r=>{if(!r.url().startsWith(base+'/'))external.push(r.url());});
   await page.goto(base);
   await page.getByText('Ready to rehearse with fictional information.').waitFor();
+  await page.getByText('fixture-v1',{exact:true}).waitFor();
   for(const width of [320,390,1280]){
    await page.setViewportSize({width,height:844});
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no horizontal overflow at '+width);

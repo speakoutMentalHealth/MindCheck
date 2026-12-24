@@ -32,6 +32,8 @@ test('complete fixture preserves deterministic provenance and values', () => {
   assert.equal(packet.fictionalTotal, 4);
   assert.equal(packet.provenance, 'synthetic-fixture');
   assert.equal(packet.instrument, 'DEMO-INSTRUMENT');
+  assert.equal(packet.instrumentVersion, 'fixture-v1');
+  assert.equal(packet.schemaVersion, 2);
   assert.equal(packet.responsesRecorded, packet.expectedResponses);
   assert.equal(packet.reviewRequired, true);
   assert.equal(packet.clinicalInterpretation, null);
@@ -49,7 +51,7 @@ test('incomplete and review-required fixtures never invent a score', () => {
   }
 });
 test('packet has no names, identifiers beyond fixture ID, free text or clinical recommendations', () => {
-  const keys = ['schemaVersion','provenance','fixtureId','intendedUse','instrument','completeness','responsesRecorded','expectedResponses','fictionalTotal','reviewRequired','clinicalInterpretation','referralDecision','modelInvoked','notice'].sort();
+  const keys = ['schemaVersion','provenance','fixtureId','intendedUse','instrument','instrumentVersion','completeness','responsesRecorded','expectedResponses','fictionalTotal','reviewRequired','clinicalInterpretation','referralDecision','modelInvoked','notice'].sort();
   for (const id of ['demo-complete','demo-incomplete','demo-review']) {
     assert.deepEqual(Object.keys(buildSyntheticReviewPacket(id)).sort(), keys);
   }

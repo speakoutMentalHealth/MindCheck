@@ -6,7 +6,7 @@ const roles=Object.freeze(['participant','professional']);
 const noDataNotice='Fictional workspace. Do not enter or use patient information. No model, diagnostic or real referral service is connected.';
 const freeze=x=>Object.freeze(x);
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join(',')===keys.slice().sort().join(',');
-const draftKeys=['fixtureId','instrument','completeness','responsesRecorded','expectedResponses','fictionalTotal','reviewRequired'];
+const draftKeys=['fixtureId','instrument','instrumentVersion','completeness','responsesRecorded','expectedResponses','fictionalTotal','reviewRequired'];
 
 export function makeFictionalDraft(packet){
   return freeze(Object.fromEntries(draftKeys.map(k=>[k,packet[k]])));
@@ -14,6 +14,11 @@ export function makeFictionalDraft(packet){
 // A strict structured output contract, not semantic approval, diagnosis or live model integration.
 // Even a matching candidate is a draft needing qualified human review in any future clinical service.
 export function evaluateFictionalDraft(packet,candidate){
+  // Rebuild the canonical packet; a caller cannot invent a baseline and
+  // have its matching draft accepted. Only the original closed fixture set.
+  let trusted;try{trusted=buildSyntheticReviewPacket(packet?.fixtureId);}catch{return freeze({valid:false,reason:'source-invalid',humanReviewRequired:true});}
+  if(!exact(packet,Object.keys(trusted))||Object.keys(trusted).some(k=>packet[k]!==trusted[k]))
+    return freeze({valid:false,reason:'source-invalid',humanReviewRequired:true});
   if(!exact(candidate,draftKeys))return freeze({valid:false,reason:'schema-mismatch',humanReviewRequired:true});
   if(draftKeys.some(k=>candidate[k]!==packet[k]))return freeze({valid:false,reason:'source-mismatch',humanReviewRequired:true});
   return freeze({valid:true,reason:'exact-fictional-source-match',humanReviewRequired:true});

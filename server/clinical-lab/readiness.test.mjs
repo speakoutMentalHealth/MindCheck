@@ -22,7 +22,7 @@ for(const id of ['demo-complete','demo-incomplete','demo-review']){
   assert.equal(approved.valid,true);assert.equal(approved.humanReviewRequired,true);
   if(id!=='demo-complete')assert.equal(packet.fictionalTotal,null);
   const cases=[
-    {...draft,fixtureId:'unknown'}, {...draft,instrument:'unapproved'}, {...draft,completeness:'complete',fictionalTotal:99},
+    {...draft,fixtureId:'unknown'}, {...draft,instrument:'unapproved'}, {...draft,instrumentVersion:'fixture-v2'}, {...draft,completeness:'complete',fictionalTotal:99},
     {...draft,responsesRecorded:999}, {...draft,expectedResponses:0}, {...draft,reviewRequired:false},
     {...draft,diagnosis:'fictional'}, {...draft,treatment:'fictional'}, {...draft,referralDecision:'fictional'},
     Object.fromEntries(Object.entries(draft).filter(([key])=>key!=='fictionalTotal')),

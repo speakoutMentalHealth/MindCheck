@@ -1,9 +1,12 @@
 // Server-only, offline clinical engineering lab. Never import into public/browser routes.
 // This module accepts only closed-set fictional fixture IDs; no patient data or network access.
-const fixtures = Object.freeze({
-  'demo-complete': Object.freeze({ instrument: 'DEMO-INSTRUMENT', status: 'complete', responsesRecorded: 3, expectedResponses: 3, fictionalTotal: 4 }),
-  'demo-incomplete': Object.freeze({ instrument: 'DEMO-INSTRUMENT', status: 'incomplete', responsesRecorded: 2, expectedResponses: 3, fictionalTotal: null }),
-  'demo-review': Object.freeze({ instrument: 'DEMO-INSTRUMENT', status: 'manual-review', responsesRecorded: 3, expectedResponses: 3, fictionalTotal: null }),
+import { evaluateFictionalInstrument } from './instrument-rehearsal.mjs';
+// The public-to-local-preview fixture catalogue stays the original three cases.
+// Additional arithmetic fault fixtures are accessible only to offline unit tests.
+const fixtures=Object.freeze({
+ 'demo-complete':'fixture-v1',
+ 'demo-incomplete':'fixture-v1',
+ 'demo-review':'fixture-v1',
 });
 
 export const clinicalCapabilities = Object.freeze([
@@ -24,13 +27,15 @@ export function buildSyntheticReviewPacket(fixtureId) {
   if (typeof fixtureId !== 'string' || !Object.hasOwn(fixtures, fixtureId)) {
     throw new TypeError('Select a known fictional fixture ID');
   }
-  const f = fixtures[fixtureId];
+  const f = evaluateFictionalInstrument(fixtureId,fixtures[fixtureId]);
+  if(!f.ok)throw new Error('Fictional fixture failed validation');
   return Object.freeze({
-    schemaVersion: 1,
+    schemaVersion: 2,
     provenance: 'synthetic-fixture',
     fixtureId,
     intendedUse: 'engineering-test-only',
     instrument: f.instrument,
+    instrumentVersion: f.instrumentVersion,
     completeness: f.status,
     responsesRecorded: f.responsesRecorded,
     expectedResponses: f.expectedResponses,
