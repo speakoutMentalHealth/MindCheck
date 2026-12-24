@@ -50,3 +50,9 @@ Run `node server/clinical-lab/preview.mjs` from the repository root, then open t
 ### Actual next gates
 
 The local preview cannot substitute for verified provider roles, record-level backend authorization, auditable consent and retention, independent licensed clinical validation, representative safety evaluation, translation review, or verified partner service availability. The production public guide is a separately scoped education/navigation service. Before any deployment, confirm the public artifact excludes all clinical-lab files and the trusted adult access integration is operational; independently review any future real clinical endpoint and data flow.
+
+## Third engineering boundary: clinical acceptance evidence register
+
+The offline `readiness.mjs` register identifies ten independent evidence gates and the responsible reviewer roles. All are deliberately **not verified**. It cannot accept an approval flag, grant authorization or activate a provider. `readiness.test.mjs` tests all live capability denials, strict source fidelity, rejection of invented fields and missing results, and human-review/consent boundaries. These synthetic assertions do not establish clinical performance or validate an instrument. No real trial or external provider is connected.
+
+Phase 2 pilot order: (1) sign intended use and clinical leadership; (2) review instruments and consent/authorization architecture; (3) implement a separate encrypted, record-scoped service and approved provider adapter, with privacy review and no public access; (4) independent safety/security evaluation and verified referral workflows; (5) authorized, monitored adult pilot with stop criteria. Do not proceed to phase 3 longitudinal or predictive features until the pilot's clinical utility, safety, equity and governance acceptance is independently documented. 

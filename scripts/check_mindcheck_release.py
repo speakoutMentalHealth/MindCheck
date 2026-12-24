@@ -293,6 +293,15 @@ check("breathing animation", "requestAnimationFrame(tick)" in breath_js)
 check("breathing pause/reset", "function pause()" in breath_js and "mcBreathingReset" in breath_js)
 check("breathing accessible disclosure", '<details class="mc-calm-accordion">' in html and "<summary>" in html)
 
+# Public unveiling must not expose clinical lab files or imply clinical availability.
+roadmap = (ROOT / "mindcheck-ai.html").read_text(encoding="utf-8")
+check("three phase roadmap linked", 'href="mindcheck-ai.html"' in (ROOT / "guide.html").read_text(encoding="utf-8"))
+check("all three phase labels", all(label in roadmap for label in ("Phase 1 — MindCheck AI", "Phase 2 — Clinical AI", "Phase 3 — Advanced intelligence")))
+check("clinical phases explicitly unavailable", "In development · Not available for care" in roadmap and "Planned · Not active" in roadmap)
+check("unveiling page contains no health data form or service scripts", "<form" not in roadmap and re.findall(r'<script defer src="([^"]+)"', roadmap) == ["js/mindcheck-i18n.js", "js/language-switch.js"] and roadmap.count("<script") == 2)
+check("roadmap is cached", "'./mindcheck-ai.html'" in sw)
+check("public roadmap does not reference clinical lab", "clinical-lab" not in roadmap and "clinical-lab" not in sw)
+
 if failures:
     print("\n" + str(len(failures)) + " static release guard(s) failed.")
     sys.exit(1)
