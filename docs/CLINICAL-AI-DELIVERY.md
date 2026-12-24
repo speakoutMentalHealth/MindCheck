@@ -35,3 +35,18 @@ Maintain the current assessment centre, public guide and training companion. Reu
 ## Clinical activation decision
 
 BLOCKED: no real personal/health data, generated clinical summaries, appointments, clinical recommendations, automatic triage, youth data, public clinical functionality or connected model calls under this draft. A demonstration can use fictional data only. No changes to live deployment or provider settings.
+
+## Second implemented engineering boundary: local workflow rehearsal
+
+Run `node server/clinical-lab/preview.mjs` from the repository root, then open the printed loopback URL on the same development computer. Stop the server when finished. Do not deploy or expose this preview to a network. The fictional participant/professional role switch deliberately does not implement real authentication. All state is in process memory, with no free text, files, model calls, real clinical data, outbound requests, or database. This is a workflow rehearsal, not clinical functionality, an authorization mechanism, or a production portal.
+
+- The participant chooses a closed-set fictional case, controls review consent, and submits its fixed packet.
+- The professional rehearses checking a strict structured draft against the fixture, then confirms or returns the manual review. The draft contract checks field equality only, not clinical accuracy.
+- The complete fictional example rehearses preparing a handoff, obtaining separate consent, recording a fictional handoff and follow-up; no actual referral, recommendation or booking is sent. Incomplete/manual-review cases cannot make that transition.
+- Withdrawing consent clears related professional access and fictional coordination state. The history is an illustrative in-memory event list, not a clinical audit record.
+- The research section uses fixed fictional counts independent of the case. It is not analysis of patients.
+- Local HTTP tests check exact Host/Origin, request format and size limits, denied data inputs, no persistence, and security headers. Browser checks exercise consent, review, coordination, withdrawal, responsive widths and zero outside requests. All live release decisions remain blocked.
+
+### Actual next gates
+
+The local preview cannot substitute for verified provider roles, record-level backend authorization, auditable consent and retention, independent licensed clinical validation, representative safety evaluation, translation review, or verified partner service availability. The production public guide is a separately scoped education/navigation service. Before any deployment, confirm the public artifact excludes all clinical-lab files and the trusted adult access integration is operational; independently review any future real clinical endpoint and data flow.
