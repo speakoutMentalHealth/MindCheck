@@ -111,7 +111,7 @@ test('age gates, support pages and offline assets remain connected', () => {
   assert.match(read('assessment-centre.html'), /mindcheck-launch-finish\.css/);
   assert.match(read('daily-life.html'), /mindcheck-launch-finish\.css/);
   const worker = read('sw.js');
-  assert.match(worker, /mc-v79-premium-ai-20261224/);
+  assert.match(worker, /mc-v80-integrated-ai-20261224/);
   assert.match(worker, /\.\/js\/mindcheck-launch\.js\?v=20261104-autoorbit/);
   assert.match(worker, /\.\/css\/mindcheck-launch-finish\.css\?v=20261104-autoorbit/);
 });
@@ -148,4 +148,16 @@ test('orbit starts automatically in both motion modes and can pause/resume', () 
     page.listeners['motion-click']();
     assert.equal(page.intro.dataset.orbit,'running');
   }
+});
+
+test('AI guide extends the existing home without replacing the introduction', () => {
+  const html = read('index.html');
+  assert.match(html, /id="mcWelcomeGuideLink" href="guide.html"/);
+  assert.match(html, /class="mc-front-discover-card"><span aria-hidden="true">◉<\/span><strong>My Buddy/);
+  assert.match(html, /class="mc-front-discover-card"><span aria-hidden="true">✳<\/span><strong>Wellness/);
+  assert.match(html, /class="mc-front-discover-card"><span aria-hidden="true">♡<\/span><strong>Support/);
+  assert.match(read('js/compact-home.js'), /id="mcHomeGuideLink" href="guide.html"/);
+  assert.match(read('guide.html'), /href="mindcheck-ai.html">AI roadmap/);
+  assert.match(read('mindcheck-ai.html'), /href="age-entry.html">Open MindCheck/);
+  assert.match(read('sw.js'), /compact-home\.js\?v=20261224-integrated-ai/);
 });
