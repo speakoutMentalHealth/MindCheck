@@ -87,3 +87,36 @@
 @media(max-width:700px){.mc-guide-page .mc-guide-layout{grid-template-columns:minmax(0,1fr)}.mc-guide-page .mc-guide-next,.mc-guide-page .mc-guide-more,.mc-guide-page .mc-guide-answer{grid-column:auto;grid-row:auto}.mc-ai-hero::before{width:60%;right:-23%;top:-28%}.mc-roadmap-page .phase-grid{gap:12px;margin-top:14px}.mc-guide-page .mc-guide-layout{gap:12px;margin-top:14px}.mc-ai-header,.mc-guide-page .mc-guide-brand{margin-bottom:14px}}
 @media(max-width:360px){.mc-roadmap-shell,.mc-guide-page .mc-guide-wrap{padding:12px 12px 28px}.mc-ai-brand img{width:40px;height:40px}.mc-ai-brand{gap:8px;font-size:.89rem}.mc-ai-home,.mc-guide-page .mc-guide-brand #mcGuideHome{padding:6px 11px}.mc-roadmap-page .phase,.mc-guide-page :is(.mc-guide-next,.mc-guide-answer,.mc-guide-more,.mc-guide-wellness){padding:17px}.mc-guide-page .mc-guide-pathways,.mc-guide-page .mc-guide-topics,.mc-guide-page .mc-guide-wellness-grid{grid-template-columns:minmax(0,1fr)}.mc-guide-page :is(.mc-guide-pathways,.mc-guide-topics) button{min-height:52px}.mc-ai-hero{padding:24px 18px}}
 @media(prefers-reduced-motion:reduce){.mc-roadmap-page *,.mc-guide-page *{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Integrated MindCheck surfaces: match the existing visual system instead of a separate landing page.
+   The original cinematic introduction, assessment sections and controls are not styled here. */
+.mc-roadmap-page,.mc-guide-page{--ai-ink:#173f3c;--ai-muted:#586e67;--ai-forest:#214f47;--ai-deep:#173f3c;--ai-mint:#e6eee2;--ai-cream:#f7f6f2;--ai-white:#fffefa;--ai-border:#dce3dc;--ai-shadow:none;--ai-radius:20px;background:var(--ai-cream);font-family:Outfit,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.mc-roadmap-shell,.mc-guide-page .mc-guide-wrap{width:min(1080px,100%);padding:clamp(14px,3vw,30px) clamp(14px,4vw,34px) 44px}
+.mc-ai-header,.mc-guide-page .mc-guide-brand{margin:0 0 14px;padding:12px 14px;border:1px solid var(--ai-border);background:var(--ai-white);border-radius:20px;gap:12px}
+.mc-ai-brand img{width:42px;height:42px;border:0;background:transparent;padding:2px;border-radius:12px}
+.mc-ai-section-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.mc-ai-section-nav a,.mc-guide-page .mc-guide-brand #mcGuideHome{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid #d9e1d2;background:#e8eee3;border-radius:14px;color:#315648!important;font-size:.84rem;font-weight:650;text-decoration:none;line-height:1.2}
+.mc-ai-section-nav a::after{display:none!important}
+.mc-ai-hero,.mc-guide-page .mc-ai-hero{padding:clamp(20px,3.5vw,32px);border:1px solid #d6e3d7;border-radius:20px;color:var(--ai-ink);background:linear-gradient(125deg,#e6eee2 0%,#fffefa 76%);box-shadow:none}
+.mc-ai-hero::before,.mc-ai-hero::after{display:none}
+.mc-ai-hero h1,.mc-guide-page .mc-ai-hero h1{margin:0 0 10px;color:var(--ai-ink);font-size:clamp(1.8rem,4vw,2.75rem);line-height:1.14;letter-spacing:-.035em}
+.mc-ai-hero p,.mc-guide-page .mc-ai-hero .mc-guide-intro{font-size:clamp(.96rem,1.5vw,1.08rem);color:var(--ai-muted);line-height:1.55}
+.mc-ai-hero .mc-guide-eyebrow{color:#315648;font-size:.75rem;letter-spacing:.075em;margin-bottom:10px}
+.mc-roadmap-page .phase:first-child{background:linear-gradient(150deg,#fffefa 60%,#e6eee2);border:1px solid #a4beab;border-top:4px solid #66917b}
+.mc-roadmap-page .phase:nth-child(3){background:#fffefa;border-top-color:#8b80a4}
+.mc-roadmap-page .phase:nth-child(3) .status{background:#ece7f4;color:#56496d}
+.mc-guide-page .mc-guide-answer{background:linear-gradient(150deg,#fffefa 70%,#e6eee2);border-top-color:#66917b}
+.mc-guide-page :is(.mc-guide-pathways,.mc-guide-topics) button{border-radius:14px;background:#fffefa}
+.mc-guide-page .mc-guide-wellness article:nth-child(2n){background:#f0edf7;border-color:#e5dfec}
+.mc-roadmap-page .phase .action,.mc-guide-page .mc-guide-answer #mcGuideLink{background:#214f47;border-radius:14px;box-shadow:none}
+.mc-roadmap-page .notice,.mc-guide-page #mcGuideBoundary{background:#e6eee2}
+.mc-front-ai-entry{display:flex;align-items:center;gap:12px;min-height:64px;margin-top:12px;padding:12px 16px;border:1px solid #dce3dc;border-radius:20px;background:#fffefa;color:#173f3c!important;text-decoration:none!important;text-align:left}
+.mc-front-ai-entry strong,.mc-front-ai-entry small{display:block;line-height:1.35}
+.mc-front-ai-entry strong{font-size:.98rem}
+.mc-front-ai-entry small{color:#586e67;font-size:.8rem;margin-top:3px}
+.mc-ai-entry-symbol{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:14px;background:#e6eee2;color:#315648;font-size:1.4rem}
+.mc-ai-entry-arrow{margin-left:auto;font-size:1.4rem;color:#315648}
+.mc-home-compact .mc-home-ai-tool{color:#173f3c;text-decoration:none;background:#fffefa;border-color:#dce3dc}
+.mc-home-compact .mc-home-ai-tool .mc-home-tool-icon{background:#e6eee2;color:#315648}
+.mc-front-ai-entry:focus-visible,.mc-home-ai-tool:focus-visible{outline:3px solid #377567;outline-offset:4px}
+@media(max-width:420px){.mc-ai-header,.mc-guide-page .mc-guide-brand{align-items:flex-start;gap:10px;padding:10px}.mc-ai-section-nav{width:100%}.mc-ai-section-nav a{flex:1;justify-content:center}.mc-front-ai-entry{margin-top:10px;padding:10px 12px}}
