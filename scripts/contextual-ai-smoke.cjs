@@ -39,8 +39,16 @@ try{
 
   await p.goto(origin+'index.html');
   const guideEntry=p.locator('.mc-ai-guide-entry');
+  const welcomeGuide=p.locator('#mcWelcomeGuideLink');
+  assert.equal(await welcomeGuide.getAttribute('href'),'guide.html','existing welcome has an additional Guide entry');
+  assert.equal(await p.locator('#mcHomeGuideLink').getAttribute('href'),'guide.html','dashboard offers the same Guide');
+  assert.equal(await p.locator('#mcLaunchIntro').count(),1,'the original entrance still exists');
   assert.equal(await guideEntry.getAttribute('href'),'guide.html','Guide link targets dedicated page');
   await p.goto(new URL(await guideEntry.getAttribute('href'),p.url()).href);
+  await p.locator('#mcGuideAnswer').waitFor({state:'visible'});
+  await p.getByRole('link',{name:'AI roadmap',exact:true}).click();await p.waitForURL('**/mindcheck-ai.html');
+  assert.equal(await p.locator('.phase').count(),3);
+  await p.getByRole('link',{name:'Explore the guide',exact:true}).click();await p.waitForURL('**/guide.html');
   await p.locator('#mcGuideAnswer').waitFor({state:'visible'});
   await p.goto(origin+'index.html?section=moodSection');await p.waitForURL('**/daily-life.html');
   assert(await p.getByText('My Buddy',{exact:true}).first().isVisible(),'mood entry opens My Buddy');
