@@ -1,0 +1,170 @@
+'use strict'
+const $=s=>document.querySelector(s),root=$('#app'),dialog=$('#modal')
+const live=!!$('meta[name="outreach-service"]'),home='https://mindcheck.speakoutmentalhealth.org/'
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const today=()=>new Date().toISOString().slice(0,10)
+const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
+const mark='<svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="16" fill="#c6f5d4"/><path fill="none" stroke="#093e35" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M24 37C3 23 12 9 24 17C36 9 45 23 24 37ZM10 25h9l3-5 4 10 3-5h9"/></svg>'
+const brand='<div class="brand">'+mark+'<div>MindCheck<small>OUTREACH</small></div></div>'
+const paths={Overview:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',Events:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',Referrals:'M4 12h5l2-6 3 12 2-6h5M3 3h18v18H3z',Reports:'M4 20V10M11 20V4M18 20v-7M2 21h20',Organisation:'M3 21h18M5 21V6l7-3 7 3v15M9 10h1m4 0h1M9 14h1m4 0h1M11 21v-3h2v3'}
+const icon=k=>'<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
+const illustration=`<svg class="art" viewBox="0 0 360 260" aria-hidden="true"><circle cx="184" cy="130" r="115" fill="#287b63"/><g fill="none" stroke="#83cdae" opacity=".55"><circle cx="184" cy="130" r="90"/><circle cx="184" cy="130" r="135"/><path d="M0 155Q88 68 180 146T380 117M0 177Q88 90 180 168T380 139"/></g><g transform="translate(12 0)"><path fill="#ffbc7e" d="M43 226v-30a48 48 0 0 1 96 0v30Z"/><circle fill="#9b5139" cx="91" cy="117" r="29"/><path fill="#0b352d" d="M61 116q-4-39 31-39t29 39q-24 0-38-15-6 13-22 15"/><path fill="#91dfb1" d="M200 228v-36a47 47 0 0 1 94 0v36Z"/><circle fill="#713e32" cx="248" cy="112" r="30"/><path fill="#122f28" d="M218 120q-15-36 12-38 18-23 38-1 22 6 10 36l-14-19q-26 10-42 3Z"/><path fill="#fff6d8" d="M110 246v-46a58 58 0 0 1 116 0v46Z"/><circle fill="#bc6f46" cx="168" cy="108" r="34"/><path fill="#f3a865" d="M134 117q-17-47 20-53-6-32 23-29 21 2 16 29 22 13 9 51-5-15-13-26-26 15-55 13Z"/><path d="M167 207q-30-20-12-29 8-3 12 5 9-13 18-1 5 12-18 25" fill="#258565"/></g></svg>`
+const button=(act,label,cls='ghost',id='')=>`<button type="button" class="${cls}" data-act="${act}" data-id="${esc(id)}">${label}</button>`
+const sample=()=>({org:{name:'Keffi Community Network',tier:'Community',logo:''},role:'demo',events:[
+ {id:'keffi',title:'Keffi wellness day',venue:'Community hall, Keffi',day:today(),open:1,target:250,visits:186},
+ {id:'campus',title:'Campus wellbeing forum',venue:'Student centre',day:today(),open:0,target:160,visits:124}],
+ cases:[{id:'SAMPLE01',event:'keffi',state:'Requested'},{id:'SAMPLE02',event:'campus',state:'Contacted'}]})
+let data=live?null:sample(),token='',view='Overview',chosen='',timer,toastTimer,busy=false
+const manager=()=>!live||data.role==='manager'
+const clinical=()=>!live||data.role==='clinician'&&data.org.clinical
+const logo=o=>o.logo?`<img alt="Organisation logo" class="logoImg" src="${esc(o.logo)}">`:''
+function tell(msg){$('#notice').textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#notice').textContent='',4500)}
+function modal(title,body){
+ dialog.innerHTML=`<div class="bar"><h2 id="dialogTitle">${title}</h2>${button('close','Close')}</div>${body}`
+ if(!dialog.open)dialog.showModal()
+}
+dialog.onclose=()=>{dialog.replaceChildren();clearTimeout(timer)}
+function fail(e){const el=dialog.open?dialog.querySelector('.error'):$('.error');if(el)el.textContent=e.message;else tell(e.message)}
+async function api(path,body={}){
+ if(!live)throw Error('Preview only')
+ const headers={'Content-Type':'application/json'}
+ if(token)headers.Authorization='Bearer '+token
+ const r=await fetch('/outreach/api/'+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
+ if(r.status===401){logout();throw Error('Access expired. Sign in again.')}
+ if(!r.ok)throw Error(r.status===404?'This event is closed or unavailable.':'Could not complete this request. Check access and try again.')
+ return r.json()
+}
+function signIn(){root.innerHTML=`<main id="main" class="narrow stack">${brand}<section class="card"><h1>Organisation sign-in</h1><p>Use your individual access key issued by the programme administrator.</p><form id="login" class="stack"><label>Access key<input type="password" name="key" required autocomplete="off"></label><button>Open workspace</button><div role="alert" class="error"></div></form></section><a href="${home}">Return to MindCheck</a></main>`}
+function logout(){token='';data=null;view='Overview';chosen='';dialog.close();signIn()}
+async function refresh(){if(live){const current=token;const fresh=await api('dashboard');if(current!==token)return;data=fresh}render()}
+const status=e=>`<span class="pill ${e.open?'':'amber'}">${e.open?'Open':'Closed'}</span>`
+const total=()=>data.events.reduce((v,e)=>v+e.visits,0)
+const eventBy=id=>data.events.find(e=>e.id===id)
+function list(){
+ return data.events.map(e=>`<div class="item"><div class="bar"><b>${esc(e.title)}</b>${status(e)}</div><small>${fmt(e.day)} · ${esc(e.venue)}</small><p>${e.visits} check-ins · Target ${e.target}</p><div class="row">${e.open?button('invite','Link & QR','light',e.id):''}${button('report','Report','ghost',e.id)}${manager()?button('toggle',e.open?'Close event':'Open event','ghost',e.id):''}</div></div>`).join('')||'<p>No events yet.</p>'
+}
+function overview(){
+ const e=data.events.find(e=>e.open)
+ return `<div class="hero">${illustration}<p class="eyebrow">${e?'Open for check-in':'Plan your next event'}</p><h2>${e?esc(e.title):'Bring support closer.'}</h2><p>${e?fmt(e.day)+' · '+esc(e.venue):'Create an event and share a QR code with your community.'}</p><div class="row">${e?button('invite','View event QR ↗','light',e.id):button('nav','View events','light','Events')}${button('nav','View reports','ghost','Reports')}</div></div>
+ <div class="stats">${[['Check-ins',total(),'All events'],['Open events',data.events.filter(e=>e.open).length,'Accepting visits'],['Events',data.events.length,'Open and closed']].map(([a,b,c])=>`<div class="card"><b>${a}</b><div class="num">${b}</div><small>${c}</small></div>`).join('')}</div>
+ <div class="split"><div class="card"><h2>Programme activity</h2>${data.events.slice(0,4).map(x=>`<section><div class="bar"><b>${esc(x.title)}</b><small>${x.visits} / ${x.target}</small></div><progress aria-label="${esc(x.title)} attendance" max="${x.target}" value="${Math.min(x.target,x.visits)}"></progress></section>`).join('')||'No activity yet.'}</div>
+ <div class="card"><h2>Before doors open</h2><p>Test the event QR. Confirm who will handle requests for support and where to find urgent help.</p>${button('guide','Open field guide')}</div></div>`
+}
+function referrals(){
+ return `<section class="card"><h2>Clinical follow-up</h2><p>${live?'Only requests with callback consent appear here.':'Fictional requests for practising the workflow. No calls are made.'} This queue is not monitored for emergencies.</p>${data.cases.map(c=>`<div class="item"><div class="bar"><strong>Case ${esc(c.id.slice(-6))}</strong><span class="pill">${esc(c.state)}</span></div><p>${esc(eventBy(c.event)?.title)} ${c.due?' · Due '+fmt(c.due):''}</p>${c.state==='Closed'?'Contact removed':button('manage','Review request','light',c.id)}</div>`).join('')||'No callback requests.'}</section>`
+}
+function report(){
+ const rows=chosen?[eventBy(chosen)].filter(Boolean):data.events
+ return `<section class="card">${logo(data.org)}<p class="eyebrow">MindCheck Outreach · ${live?'Participation report':'Illustrative report · fictional data'}</p><h2>${esc(data.org.name)}</h2><p>Prepared ${fmt(today())}</p><label class="noprint">Event<select id="scope"><option value="">All events</option>${data.events.map(e=>`<option ${chosen===e.id?'selected':''} value="${esc(e.id)}">${esc(e.title)}</option>`).join('')}</select></label>
+ ${rows.map(e=>`<div class="item"><b>${esc(e.title)}</b><small>${fmt(e.day)} · ${esc(e.venue)}</small><p>${e.visits} check-ins · ${Math.round(100*e.visits/e.target)}% of target (${e.target})</p></div>`).join('')}
+ <p class="sub">Check-ins count participating browser sessions. They cannot establish unique attendance, screening completion or clinical outcomes.</p><div class="row">${button('print','Print / Save PDF','')}${button('csv','Download CSV')}</div></section>`
+}
+function org(){
+ return `<section class="card stack">${logo(data.org)}<h2>${esc(data.org.name)}</h2><p>${esc(data.org.tier)} edition · ${esc(data.role)}</p>${manager()?'<label>Partner logo · PNG or JPEG, up to 2 MB<input id="upload" type="file" accept="image/png,image/jpeg"></label>'+button('remove','Remove logo'):''}
+ <p>Callback requests are ${!live?'simulated':data.org.clinical?'enabled':'disabled pending clinical approval'}.</p></section><section class="card"><h2>Programme options</h2><p><b>Community</b> · Humanitarian outreaches</p><p><b>Professional</b> · Institutional programmes</p><p><b>Enterprise</b> · Custom deployments</p><a href="mailto:speaaakout@gmail.com?subject=MindCheck%20Outreach">Discuss a partnership ↗</a></section>`
+}
+function render(){
+ if(!data)return
+ const pages={Overview:overview,Events:()=>'<section class="card"><h2>Events</h2>'+list()+'</section>',...(clinical()?{Referrals:referrals}:{}),Reports:report,Organisation:org}
+ if(!pages[view])view='Overview'
+ root.innerHTML=`<div class="layout"><aside>${brand}<nav aria-label="Organisation">${Object.keys(pages).map(k=>`<button data-act="nav" data-id="${k}" ${view===k?'aria-current="page"':''}>${icon(k)}${k}</button>`).join('')}</nav><div class="sidebarBottom">${button('guide','Offline field guide','light')}<a href="${home}">← Back to MindCheck</a></div></aside>
+ <main id="main" tabindex="-1"><div class="bar top"><div class="row">${logo(data.org)}<b>${esc(data.org.name)}</b></div><div class="row"><span class="pill amber">${live?esc(data.role):'Preview · fictional data'}</span>${live?button('logout','Sign out'):button('reset','Reset preview')}</div></div>
+ <div class="bar"><h1>${view==='Overview'?'Outreach overview':view}</h1>${manager()&&['Events','Overview'].includes(view)?button('new','＋ New event',''):''}</div>
+ ${pages[view]()}<section class="bar"><small>${live?'Updated '+new Date().toLocaleTimeString()+' · Auto-refresh every 30 seconds':'Demo changes last until this page reloads. Use fictional details only.'}</small><a href="${home}">MindCheck ↗</a></section><div class="error" role="alert"></div></main></div>`
+}
+const input=(label,name,type='text',extra='')=>`<label>${label}<input required type="${type}" name="${name}" ${extra}></label>`
+function form(id,fields,action){return `<form class="stack" id="${id}">${fields}<div role="alert" class="error"></div><button>${action}</button></form>`}
+function guide(){modal('Outreach field guide',`<p>Save a printed copy before travelling. Keep this checklist free of participant details.</p><ol><li>Confirm the venue, accessible seating, private spaces and an on-site support lead.</li><li>Check referral contacts, safeguarding arrangements and urgent support before admitting participants.</li><li>Explain voluntary check-in. Offer an alternative for people without phones.</li><li>If connectivity fails, offer education and in-person support. Count attendance on paper without names. No callbacks or answers are queued offline.</li><li>Close the event, reconcile counts separately and review outstanding requests with the clinical lead.</li></ol>${button('field','Save offline guide','')}`)}
+function download(text,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)}
+function invite(e){
+ const url=location.origin+location.pathname+'#event='+(live?e.id:'demo')
+ modal('Participant invitation',`<div class="center">${logo(data.org)}<p>${esc(data.org.name)} · MindCheck</p><h2>${esc(e.title)}</h2><p>${esc(e.venue)} · ${fmt(e.day)}</p>${live?'':'<p class="help">Preview only. This QR opens a standard fictional event. Custom invitations require an activated organisation.</p>'}<canvas class="qr" aria-label="Event QR code"></canvas><a href="${esc(url)}" target="_blank" rel="noopener">Open participant view ↗</a><section class="row">${button('copy','Copy link','')}${button('png','Save QR')}${button('print','Print')}</section></div>`)
+ const matrix=makeQR(url),c=$('canvas'),ctx=c.getContext('2d');c.width=c.height=(matrix.length+8)*12
+ ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='#063c32'
+ matrix.forEach((row,y)=>row.forEach((dark,x)=>{if(dark)ctx.fillRect((x+4)*12,(y+4)*12,12,12)}))
+}
+function manage(c){
+ const states={Requested:['Contacted','Closed'],Contacted:['Referred','Follow-up','Closed'],Referred:['Follow-up','Closed'],'Follow-up':['Follow-up','Closed']}
+ modal('Case '+esc(c.id.slice(-6)),`<p>Consent for a phone callback only. Closing permanently removes contact details.</p>${button('phone','Reveal callback number','ghost',c.id)}<p id="phone"></p>`+form('case',`<input type="hidden" name="id" value="${esc(c.id)}"><label>Next step<select name="state">${states[c.state].map(x=>'<option>'+x+'</option>').join('')}</select></label><label>Due date for follow-up<input type="date" name="due"></label>`,'Save update'))
+}
+let eventInfo
+async function participant(id){
+ token='';data=null
+ const e=eventInfo=live?await api('event',{event:id}):{...sample().events[0],name:sample().org.name,clinical:true}
+ root.innerHTML=`<main id="main" class="narrow">${brand}<section class="bar">${logo(e)}<b>${esc(e.name)}</b><span class="pill">${live?'Adults 18+':'Fictional preview · 18+'}</span></section>
+ <div class="hero"><h2>${esc(e.title)}</h2><p>${fmt(e.day)} · ${esc(e.venue)}</p></div>
+ <div class="card"><h2>Welcome</h2><p>You can explore MindCheck without checking in. An optional check-in counts one session. No screening answers are sent to the organiser through this page.</p>
+ ${form('visit','<label class="check"><input type="checkbox" required>I am 18 or older and agree to count this visit for the event.</label>',live?'Check in':'Try a check-in')}
+ <section><a class="btn light" href="${home}">Explore MindCheck ↗</a></section></div>
+ <section class="card"><h2>Take a moment</h2><p>Notice three things you can see and two sounds you can hear. Pause whenever you want.</p><p>For screening tools, follow the age check in MindCheck and open the Assessment Centre. External forms have separate privacy terms.</p></section>
+ ${e.clinical?`<section class="card"><h2>Request a callback</h2><p>This optional service is separate from screening. No urgent response is guaranteed.</p>${button('refer',live?'Review callback consent':'Try a fictional referral')}${live?button('withdraw','Withdraw a request'):''}</section>`:''}
+ <section class="help">For immediate danger, seek local emergency assistance or go to the nearest emergency department. <a href="${home}suicide-support.html">Urgent support</a></section><section><a href="${home}privacy.html">MindCheck privacy</a></section></main>`
+}
+async function action(act,id){
+ switch(act){
+ case 'nav':view=id;chosen='';render();$('#main').focus();break
+ case 'close':dialog.close();break
+ case 'logout':logout();break
+ case 'guide':guide();break
+ case 'field':download([...dialog.querySelectorAll('li')].map((el,i)=>(i+1)+'. '+el.textContent).join('\n\n'),'MindCheck-field-guide.txt','text/plain');break
+ case 'reset':data=sample();view='Overview';chosen='';render();break
+ case 'new':modal('Create event',form('create',input('Event title','title','text','maxlength="72"')+input('Venue','venue','text','maxlength="90"')+input('Event date','day','date')+input('Attendance target','target','number','min="1" max="100000"')+'<small>Events start closed. Use public details only.</small>','Save event'));break
+ case 'toggle':{const e=eventBy(id);if(live)await api('toggle',{id,open:!e.open});else e.open=!e.open;await refresh();break}
+ case 'report':chosen=id;view='Reports';render();break
+ case 'invite':invite(eventBy(id));break
+ case 'copy':{const a=dialog.querySelector('a');try{await navigator.clipboard.writeText(a.href);a.textContent='Link copied'}catch{a.textContent=a.href}break}
+ case 'png':{const a=document.createElement('a');a.download='MindCheck-QR.png';a.href=$('canvas').toDataURL();a.click();break}
+ case 'print':window.print();break
+ case 'manage':manage(data.cases.find(c=>c.id===id));break
+ case 'phone':{const val=live?(await api('contact',{id})).phone:'Fictional number · no call';if($('#phone')){$('#phone').textContent=val;clearTimeout(timer);timer=setTimeout(()=>{if($('#phone'))$('#phone').textContent=''},15000)}break}
+ case 'remove':await saveLogo('');break
+ case 'csv':{
+ const cell=v=>'"'+String(v).replace(/^([\s]*[=+@-])/,"'$1").replaceAll('"','""')+'"'
+ const rows=[['Mode','Organisation','Event','Date','Venue','Check-ins','Target'],...data.events.filter(e=>!chosen||chosen===e.id).map(e=>[live?'Participation':'Fictional preview',data.org.name,e.title,e.day,e.venue,e.visits,e.target])]
+ download(rows.map(r=>r.map(cell).join(',')).join('\r\n'),'MindCheck-participation.csv','text/csv');break}
+ case 'refer':modal('Callback consent',live?form('callback',`<p>Only authorised clinicians at ${esc(eventInfo.name)} may use your number for this callback. Contact details are removed on closure or withdrawal and expire after 30 days. Keep your withdrawal code.</p>`+input('Telephone','phone','tel','maxlength="16"')+'<label class="check"><input required type="checkbox">I am 18 or older and agree to a phone call at this number.</label>','Request callback'):'<p>This example does not collect a phone number or send a callback request.</p>'+button('close','Finish preview',''));break
+ case 'withdraw':modal('Withdraw consent',form('withdraw',input('Withdrawal code','receipt'),'Remove my request'));break
+ }
+}
+async function submit(f){
+ const values=Object.fromEntries(new FormData(f))
+ switch(f.getAttribute('id')){
+ case 'login':token=values.key.trim();f.reset();await refresh();return
+ case 'visit':{
+ if(live){const k='mc-checkin-'+eventInfo.id,nonce=sessionStorage.getItem(k)||crypto.randomUUID();sessionStorage.setItem(k,nonce);await api('visit',{event:eventInfo.id,nonce,adult:true,consent:true})}
+ f.replaceWith(document.createTextNode(live?'Check-in recorded. Thank you.':'Preview complete. No check-in was recorded.'));return}
+ case 'withdraw':await api('withdraw',values);modal('Withdrawal processed','<p>Any matching request has been removed.</p>');return
+ case 'callback':{const {receipt}=await api('refer',{...values,event:eventInfo.id,adult:true,consent:true});modal('Request received','<p>Save this private withdrawal code.</p><strong>'+esc(receipt)+'</strong>');return}
+ case 'create':values.target=Number(values.target);if(!values.title.trim()||!values.venue.trim())throw Error('Enter a title and venue.')
+ if(live)await api('create',values);else data.events.unshift({...values,id:crypto.randomUUID(),visits:0,open:0});view='Events';break
+ case 'case':if(values.state==='Follow-up'&&!values.due)throw Error('Set a follow-up date.')
+ if(live)await api('case',values);else Object.assign(data.cases.find(c=>c.id===values.id),values,{due:values.state==='Follow-up'?values.due:''});break
+ }
+ dialog.close();await refresh()
+}
+async function saveLogo(value){if(live)await api('logo',{logo:value});else data.org.logo=value;await refresh()}
+async function change(t){
+ if(t.id==='scope'){chosen=t.value;render()}
+ if(t.id==='upload'&&t.files.length){
+ const f=t.files[0];if(f.size>2000000||!['image/png','image/jpeg'].includes(f.type))throw Error('Choose a PNG or JPEG under 2 MB.')
+ const img=await createImageBitmap(f,{resizeWidth:180});if(img.height>360)throw Error('Choose a wider logo.')
+ const canvas=document.createElement('canvas');canvas.width=180;canvas.height=img.height;canvas.getContext('2d').drawImage(img,0,0);img.close()
+ const value=canvas.toDataURL();if(value.length>=90000)throw Error('Use a smaller logo.');await saveLogo(value)
+ }
+}
+async function perform(fn){if(busy)return;busy=true;try{await fn()}catch(e){fail(e)}finally{busy=false}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)perform(()=>action(b.dataset.act,b.dataset.id))})
+document.addEventListener('submit',e=>{e.preventDefault();perform(()=>submit(e.target))})
+document.addEventListener('change',e=>perform(()=>change(e.target)))
+function start(){
+ dialog.close();const id=new URLSearchParams(location.hash.slice(1)).get('event')
+ if(id){root.innerHTML='<main>Opening event…</main>';participant(id).catch(()=>root.innerHTML='<main><h1>Event unavailable</h1><p>Check your connection or ask the organiser for an open invitation.</p><a href="'+home+'">Open MindCheck</a></main>')}
+ else if(live)logout();else{data=sample();view='Overview';render()}
+}
+window.addEventListener('hashchange',start)
+window.addEventListener('pagehide',()=>{if(live){token='';data=null;dialog.close();root.replaceChildren()}})
+window.addEventListener('pageshow',e=>{if(e.persisted)start()})
+let active=Date.now()
+for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>active=Date.now())
+if(live)setInterval(()=>{if(!token)return;if(Date.now()-active>900000)return logout();if(!document.hidden&&!dialog.open&&!busy&&!['SELECT','INPUT'].includes(document.activeElement?.tagName))perform(refresh)},30000)
+start()
