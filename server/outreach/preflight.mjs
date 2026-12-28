@@ -28,6 +28,9 @@ if(process.env.CHECK_PUBLIC==='true'){
    await get(home+'screening/',/Private self-checks/)
    await get(home+'screening/check.mjs',/score\(k,/)
    await get(home+'outreach/app.js',/function adminHome/)
+   await get(home+'care/',/tel:[+]2349033126900/)
+   await get(home+'care/care.js',/BEGIN:VCALENDAR/)
+   await get(home+'index.html',/tel:[+]2349033126900/)
    console.log('Published assessment links and Outreach verified')
    break
   }catch(e){if(attempt>=15)throw e;await new Promise(r=>setTimeout(r,10000))}

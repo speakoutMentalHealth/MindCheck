@@ -4,7 +4,7 @@
     const footer = document.querySelector('#homeSection .mc-home-footer');
     if (!footer || footer.querySelector('[data-outreach]')) return;
     const link = document.createElement('a');
-    link.href = 'outreach/';
+    link.href = 'https://mindcheck-outreach.speakout-platform-api.workers.dev/outreach/';
     link.dataset.outreach = 'true';
     link.textContent = 'Outreach';
     link.setAttribute('aria-label','MindCheck Outreach for organisations');

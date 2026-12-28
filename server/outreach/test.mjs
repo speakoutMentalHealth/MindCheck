@@ -86,3 +86,18 @@ test('Hosted approvals ignore request-supplied administrator flags and local ser
  assert.throws(()=>r('issue',d,code))
  db.close()
 })
+import {lesson,topicOf,selectPrompt} from './education.mjs'
+test('Only clinicians can request fixed education topics. Never send client text or return model text.',async()=>{
+ const {db,route,grant,addOrg}=service(':memory:',null,'https://example.test')
+ const org=addOrg('Private organisation')
+ const payload={topic:'handover'}
+ for(const role of ['manager','analyst'])assert.throws(()=>route('education',payload,grant(org,role)))
+ assert.equal(route('education',payload,grant(org,'clinician')).allowed,true)
+ for(const d of [{topic:'other'},{topic:'privacy',name:'forbidden'},{topic:'constructor'},{topic:['privacy']}])assert.throws(()=>topicOf(d))
+ const index=await selectPrompt({run:async(model,d)=>{assert(!JSON.stringify(d).includes('Private organisation'));return {response:'B'}}},topicOf(payload))
+ assert.equal(index,1)
+ assert.equal(lesson('handover',index).questions.length,2)
+ assert.equal(await selectPrompt({run:async()=>({response:'unapproved output'})},'privacy'),null)
+ assert.equal(lesson('consent',null).assisted,false)
+ db.close()
+})

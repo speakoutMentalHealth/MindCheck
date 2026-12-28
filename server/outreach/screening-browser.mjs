@@ -57,6 +57,17 @@ try{
   }
   assert.deepEqual(requests,[])
   assert.deepEqual(errors,[])
+  await p.goto(site+'/care/')
+  assert(await p.locator('a[href="tel:+2349033126900"]').count())
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await p.click('#save')
+  assert.match(await p.innerText('#status'),/future/)
+  await p.fill('#when','2098-01-01T12:00')
+  const [file]=await Promise.all([p.waitForEvent('download'),p.click('#save')])
+  const ics=await readFile(await file.path(),'utf8')
+  assert.match(ics,/SUMMARY:Personal reminder/)
+  assert.doesNotMatch(ics,/mindcheck|nagari|234903/i)
+  assert.deepEqual(errors,[])
   await p.close()
   console.log('Local screening checks passed at width',width)
  }

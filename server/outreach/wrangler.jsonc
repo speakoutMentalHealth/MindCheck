@@ -5,6 +5,7 @@
   "preview_urls": false,
   "compatibility_date": "2026-09-09",
   "compatibility_flags": ["nodejs_compat"],
+  "ai": {"binding":"AI"},
   "assets": {"directory":"../../outreach","binding":"FILES","run_worker_first":true,"html_handling":"none"},
   "durable_objects":{"bindings":[{"name":"REGISTRY","class_name":"OutreachRegistry"}]},
   "migrations":[{"tag":"outreach-v1","new_sqlite_classes":["OutreachRegistry"]}]

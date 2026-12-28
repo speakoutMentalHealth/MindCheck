@@ -1,3 +1,4 @@
+import {lesson,topicOf,selectPrompt} from './education.mjs'
 import {approvedIdentity} from './identity.mjs'
 import {DurableObject} from 'cloudflare:workers'
 import {createStore} from './store.mjs'
@@ -15,8 +16,25 @@ export class OutreachRegistry extends DurableObject{
    all:(...args)=>sql.exec(s,...args).toArray(),
    run:(...args)=>({changes:sql.exec(s,...args).rowsWritten})
   })}
+  this.inflight=new Map()
+  this.ai=env.AI
   this.store=createStore(db,null,'https://mindcheck-outreach.speakout-platform-api.workers.dev','',true)
   sql.exec('CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,n INTEGER,untilTime INTEGER)')
+ }
+ async training(k){
+  if(this.inflight.has(k))return this.inflight.get(k)
+  const job=this.pick(k).finally(()=>this.inflight.delete(k))
+  this.inflight.set(k,job)
+  return job
+ }
+ async pick(k){
+  const key='education-v1:'+k,now=Date.now()
+  const cached=await this.ctx.storage.get(key)
+  if(cached&&cached.until>now)return lesson(k,cached.index)
+  let index=null
+  try{index=await selectPrompt(this.ai,k)}catch{}
+  await this.ctx.storage.put(key,{index,until:now+(index===null?21600000:86400000)})
+  return lesson(k,index)
  }
  async alarm(){
   this.ctx.storage.transactionSync(()=>{this.store.purge();this.ctx.storage.sql.exec('DELETE FROM limits WHERE untilTime<?',Date.now())})
@@ -24,6 +42,10 @@ export class OutreachRegistry extends DurableObject{
  }
  async fetch(request){
   const path=new URL(request.url).pathname.slice(14)
+  if(path==='education-status'){
+   const health=await this.training('consent')
+   return result({mode:'staff-education',assisted:health.assisted})
+  }
   if(path==='status')return result({service:'MindCheck Outreach',applications:true,auth:'SpeakOut Google',clinical:false})
   const now=Date.now(),interval=path==='apply'?3600000:60000
   const bucket=digest(request.headers.get('cf-connecting-ip')+'|'+Math.floor(now/interval)+'|'+(path==='apply'?'signup':'api'))
@@ -37,6 +59,10 @@ export class OutreachRegistry extends DurableObject{
    const owner=token.includes('.')&&await approvedIdentity(token)
    if(token.includes('.')&&!owner)return unavailable(401)
    const value=this.ctx.storage.transactionSync(()=>this.store.route(path,data,owner?'':token,owner))
+   if(path==='education'){
+    if(value.allowed!==true)return unavailable(403)
+    return result(await this.training(topicOf(data)))
+   }
    return result(value)
   }catch(e){return unavailable(e.status||500)}
  }
@@ -47,7 +73,7 @@ export default {async fetch(request,env){
  if(path.startsWith('/outreach/api/')){
   if(request.method!=='POST'||request.headers.get('origin')!==url.origin||request.headers.get('content-type')!=='application/json')return unavailable(403)
   if(!request.headers.has('content-length')||Number(request.headers.get('content-length'))>100000)return unavailable(413)
-  if(!/^\/outreach\/api\/(status|apply|dashboard|issue|revoke|suspend|decide|event|visit|toggle|create|logo)$/.test(path))return unavailable(404)
+  if(!/^\/outreach\/api\/(status|education-status|education|apply|dashboard|issue|revoke|suspend|decide|event|visit|toggle|create|logo)$/.test(path))return unavailable(404)
   return env.REGISTRY.get(env.REGISTRY.idFromName('speakout-outreach-v1')).fetch(request)
  }
  if(request.method!=='GET'||!/^\/outreach\/(index\.html|style\.css|app\.js|qr\.js|LICENSE\.txt)?$/.test(path))return unavailable(404)
