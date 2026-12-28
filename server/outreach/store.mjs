@@ -1,0 +1,151 @@
+import {createHash,randomBytes,createCipheriv,createDecipheriv} from 'node:crypto'
+const uid=()=>randomBytes(18).toString('base64url')
+const hash=s=>createHash('sha256').update(s).digest('hex')
+const check=(x,status=400)=>{if(!x)throw Object.assign(Error('Rejected'),{status})}
+const str=(s,n)=>{check(typeof s==='string'&&s.trim()&&s.length<=n&&!/[<>\x00-\x1f]/.test(s));return s.trim()}
+export function createStore(db,key,origin,adminDigest=""){
+ check((!key||key.length===32)&&new URL(origin).origin===origin)
+
+ db.exec(`
+ CREATE TABLE IF NOT EXISTS orgs(id TEXT PRIMARY KEY,name TEXT,tier TEXT,clinical INTEGER,logo TEXT);
+ CREATE TABLE IF NOT EXISTS staff(id TEXT PRIMARY KEY,org TEXT REFERENCES orgs,role TEXT,expires INTEGER);
+ CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY,org TEXT REFERENCES orgs,title TEXT,venue TEXT,day TEXT,target INTEGER,open INTEGER);
+ CREATE TABLE IF NOT EXISTS visits(event TEXT REFERENCES events,stamp TEXT,PRIMARY KEY(event,stamp));
+ CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY,event TEXT REFERENCES events,contact TEXT,state TEXT,due TEXT,created INTEGER,receipt TEXT UNIQUE,consent TEXT);
+ CREATE TABLE IF NOT EXISTS audit(staff TEXT,action TEXT,subject TEXT,at INTEGER);`)
+ db.exec(`CREATE TABLE IF NOT EXISTS applications(id TEXT PRIMARY KEY,name TEXT,tier TEXT,stage TEXT,created INTEGER,org TEXT);
+ CREATE TABLE IF NOT EXISTS memberships(staff TEXT PRIMARY KEY, label TEXT, issued INTEGER);
+ CREATE TABLE IF NOT EXISTS blocked(org TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS counts(event TEXT PRIMARY KEY,n INTEGER);`)
+ const one=(q,...a)=>db.prepare(q).get(...a),all=(q,...a)=>db.prepare(q).all(...a),run=(q,...a)=>db.prepare(q).run(...a)
+ function crypt(value,id,open=false){
+  const b=open?Buffer.from(value,'base64'):randomBytes(12),iv=b.subarray(0,12)
+  const c=(open?createDecipheriv:createCipheriv)('aes-256-gcm',key,iv)
+  c.setAAD(Buffer.from(id))
+  if(open)c.setAuthTag(b.subarray(12,28))
+  const out=Buffer.concat([c.update(open?b.subarray(28):Buffer.from(value)),c.final()])
+  return open?out.toString():Buffer.concat([iv,c.getAuthTag(),out]).toString('base64')
+ }
+ function addOrg(name,tier='Community'){
+  check(['Community','Professional','Enterprise'].includes(tier))
+  const id=uid();run("INSERT INTO orgs VALUES(?,?,?,0,'')",id,str(name,70),tier);return id
+ }
+ function grant(org,role){
+  check(['manager','clinician','analyst'].includes(role))
+  const token=uid()+uid();run('INSERT INTO staff VALUES(?,?,?,?)',hash(token),org,role,Date.now()+86400000*30);return token
+ }
+ function purge(){
+  const t=Date.now()-30*86400000
+  run('DELETE FROM cases WHERE created<?',t)
+  run("DELETE FROM applications WHERE stage IN ('Pending','Declined') AND created<?",t)
+  run("DELETE FROM audit WHERE at<?",Date.now()-90*86400000)
+  run("INSERT OR REPLACE INTO counts SELECT e.id,coalesce(c.n,0)+count(*) FROM events e JOIN visits v ON v.event=e.id LEFT JOIN counts c ON e.id=c.event WHERE e.open=0 AND e.day<date(?,'unixepoch') GROUP BY e.id",Math.floor(t/1000))
+  run('DELETE FROM visits WHERE event IN (SELECT id FROM events WHERE open=0 AND day<date(?,\'unixepoch\'))',Math.floor(t/1000))
+ }
+ function route(path,d,token){
+  const admin=adminDigest.length===64 && token.length>=32 && hash(token)===adminDigest
+  const auditAdmin=(subject)=>run('INSERT INTO audit VALUES(?,?,?,?)','administrator',path,subject,Date.now())
+  if(path==='apply'){
+   check(adminDigest.length===64,503)
+   const name=str(d.name,70)
+   check(['Community','Professional','Enterprise'].includes(d.tier))
+   check(one("SELECT count(*) n FROM applications WHERE stage='Pending'").n<200,429)
+   const code=uid()+uid()
+   run("INSERT INTO applications VALUES(?,?,?,'Pending',?,NULL)",hash(code),name,d.tier,Date.now())
+   return {code,reference:hash(code).slice(0,12)}
+  }
+  if(admin){
+   if(path==='dashboard')return {role:'administrator',org:{name:'SpeakOut',tier:'Platform'},events:[],cases:[],
+    applications:all('SELECT a.*, b.org suspended FROM applications a LEFT JOIN blocked b ON a.org=b.org ORDER BY created DESC LIMIT 500'),
+    members:all('SELECT s.id,s.org,s.role,s.expires,m.label FROM staff s LEFT JOIN memberships m ON s.id=m.staff ORDER BY s.expires DESC LIMIT 500'),
+    activity:all('SELECT action,at FROM audit ORDER BY at DESC LIMIT 30')}
+   const id=str(d.id,64)
+   if(path==='decide'){
+    const a=one("SELECT * FROM applications WHERE id=? AND stage='Pending'",id);check(a,409)
+    check(['Approve','Decline'].includes(d.decision))
+    let org=null
+    if(d.decision==='Approve'){
+     check(d.verified===true)
+     org=addOrg(a.name,a.tier)
+     run("INSERT INTO staff VALUES(?,?,'manager',?)",id,org,Date.now()+30*86400000)
+     run("INSERT INTO memberships VALUES(?,?,?)",id,'Initial manager',Date.now())
+    }
+    run("UPDATE applications SET stage=?,org=? WHERE id=?",org?'Approved':'Declined',org,id);auditAdmin(id);return {ok:true}
+   }
+   if(path==='issue'){
+    check(one('SELECT id FROM orgs WHERE id=?',id),404)
+    const label=str(d.label,50),access=grant(id,d.role)
+    run('INSERT INTO memberships VALUES(?,?,?)',hash(access),label,Date.now())
+    auditAdmin(id);return {access}
+   }
+   if(path==='revoke'){run('DELETE FROM staff WHERE id=?',id);auditAdmin(id);return {ok:true}}
+   if(path==='suspend'){
+    check(typeof d.block==='boolean'&&one('SELECT id FROM orgs WHERE id=?',id))
+    if(d.block)run('INSERT OR IGNORE INTO blocked VALUES(?)',id)
+    else run('DELETE FROM blocked WHERE org=?',id)
+    auditAdmin(id);return {ok:true}
+   }
+   check(false,403)
+  }
+  const orgFields=key?'o.name,o.logo,o.clinical':'o.name,o.logo,0 AS clinical'
+  const ev=()=>{const e=one('SELECT e.*,'+orgFields+' FROM events e JOIN orgs o ON e.org=o.id WHERE e.id=? AND e.open=1 AND NOT EXISTS(SELECT 1 FROM blocked b WHERE b.org=e.org)',str(d.event,28));check(e,404);return e}
+  if(path==='event'){
+   const {id,name,title,venue,day,logo,clinical}=ev();return {id,name,title,venue,day,logo,clinical}
+  }
+  if(path==='visit'){
+   const e=ev();check(d.consent===true&&d.adult===true&&/^[a-f0-9-]{36}$/.test(d.nonce))
+   run('INSERT OR IGNORE INTO visits VALUES(?,?)',e.id,hash(e.id+d.nonce));return {ok:true}
+  }
+  if(path==='refer'){
+   const e=ev();check(e.clinical&&d.adult===true&&d.consent===true&&/^\+?[0-9]{8,15}$/.test(str(d.phone,16)))
+   const id=uid(),receipt=uid()
+   run("INSERT INTO cases VALUES(?,?,?,'Requested','',?,?,? )",id,e.id,crypt(d.phone,id),Date.now(),hash(receipt),'phone-v1')
+   return {receipt}
+  }
+  if(path==='withdraw'){
+   run('DELETE FROM cases WHERE receipt=?',hash(str(d.receipt,30)));return {ok:true}
+  }
+  const staff=one('SELECT * FROM staff WHERE id=? AND expires>?',hash(token),Date.now())
+  check(staff,401)
+  check(!one('SELECT org FROM blocked WHERE org=?',staff.org),401)
+  const org=one('SELECT * FROM orgs WHERE id=?',staff.org),role=staff.role
+  if(!key)org.clinical=0
+  const audit=(id)=>run('INSERT INTO audit VALUES(?,?,?,?)',staff.id,path,id,Date.now())
+  if(path==='dashboard'){
+   const events=all('SELECT e.*, (SELECT count(*) FROM visits WHERE event=e.id)+coalesce((SELECT n FROM counts WHERE event=e.id),0) visits FROM events e WHERE org=? ORDER BY day DESC',org.id)
+   const cases=role==='clinician'&&org.clinical?all('SELECT c.id,c.event,c.state,c.due,c.created FROM cases c JOIN events e ON c.event=e.id WHERE e.org=? ORDER BY c.created DESC',org.id):[]
+   const outcomes=all("SELECT c.event,count(*) AS requests,sum(c.state='Closed') AS closed,sum(c.state='Follow-up') AS followups,sum(c.state='Referred') AS referrals FROM cases c JOIN events e ON e.id=c.event WHERE e.org=? GROUP BY c.event HAVING count(*)>=10",org.id)
+   if(org.clinical)for(const row of outcomes){
+    const event=events.find(e=>e.id===row.event)
+    event.outcomes={requests:row.requests}
+    for(const k of ['closed','followups','referrals'])if(row[k]>=5&&row.requests-row[k]>=5)event.outcomes[k]=row[k]
+   }
+   return {org,role,events,cases}
+  }
+  if(path==='case'||path==='contact'){
+   check(role==='clinician'&&org.clinical,403)
+   const c=one('SELECT c.* FROM cases c JOIN events e ON c.event=e.id WHERE e.org=? AND c.id=?',org.id,str(d.id,30));check(c,404)
+   check(c.state!=='Closed',409)
+   if(path==='contact'){audit(c.id);return {phone:crypt(c.contact,c.id,true)}}
+   check(({Requested:['Contacted','Closed'],Contacted:['Referred','Follow-up','Closed'],Referred:['Follow-up','Closed'],'Follow-up':['Follow-up','Closed']})[c.state]?.includes(d.state))
+   const due=d.state==='Follow-up'?date(d.due):''
+   run('UPDATE cases SET state=?, due=?, contact=? WHERE id=?',d.state,due,d.state==='Closed'?'':c.contact,c.id);audit(c.id);return {ok:true}
+  }
+  check(role==='manager',403)
+  if(path==='create'){
+   const id=uid();check(Number.isInteger(d.target)&&d.target>0&&d.target<=100000)
+   run('INSERT INTO events VALUES(?,?,?,?,?,?,0)',id,org.id,str(d.title,72),str(d.venue,90),date(d.day),d.target);audit(id);return {id}
+  }
+  if(path==='toggle'){
+   const id=str(d.id,28);check(typeof d.open==='boolean')
+   check(run('UPDATE events SET open=? WHERE id=? AND org=?',+d.open,id,org.id).changes,404);audit(id);return {ok:true}
+  }
+  if(path==='logo'){
+   check(d.logo===''||(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(d.logo)&&d.logo.length<90000))
+   run('UPDATE orgs SET logo=? WHERE id=?',d.logo,org.id);audit(org.id);return {ok:true}
+  }
+  check(false,404)
+ }
+ function date(v){check(/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);return v}
+ return {route,addOrg,grant,purge}
+}
