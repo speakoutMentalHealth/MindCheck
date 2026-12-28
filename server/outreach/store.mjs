@@ -3,7 +3,7 @@ const uid=()=>randomBytes(18).toString('base64url')
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const check=(x,status=400)=>{if(!x)throw Object.assign(Error('Rejected'),{status})}
 const str=(s,n)=>{check(typeof s==='string'&&s.trim()&&s.length<=n&&!/[<>\x00-\x1f]/.test(s));return s.trim()}
-export function createStore(db,key,origin,adminDigest=""){
+export function createStore(db,key,origin,adminDigest="",googleMode=false){
  check((!key||key.length===32)&&new URL(origin).origin===origin)
 
  db.exec(`
@@ -42,12 +42,12 @@ export function createStore(db,key,origin,adminDigest=""){
   run("INSERT OR REPLACE INTO counts SELECT e.id,coalesce(c.n,0)+count(*) FROM events e JOIN visits v ON v.event=e.id LEFT JOIN counts c ON e.id=c.event WHERE e.open=0 AND e.day<date(?,'unixepoch') GROUP BY e.id",Math.floor(t/1000))
   run('DELETE FROM visits WHERE event IN (SELECT id FROM events WHERE open=0 AND day<date(?,\'unixepoch\'))',Math.floor(t/1000))
  }
- function route(path,d,token){
-  const admin=adminDigest.length===64 && token.length>=32 && hash(token)===adminDigest
+ function route(path,d,token,verifiedOwner=false){
+  const admin=googleMode?verifiedOwner===true:adminDigest.length===64 && token.length>=32 && hash(token)===adminDigest
   const auditAdmin=(subject)=>run('INSERT INTO audit VALUES(?,?,?,?)','administrator',path,subject,Date.now())
-  if(path==='status')return {service:'MindCheck Outreach',applications:/^[a-f0-9]{64}$/.test(adminDigest),clinical:false}
+  if(path==='status')return {service:'MindCheck Outreach',applications:googleMode||/^[a-f0-9]{64}$/.test(adminDigest),clinical:false}
   if(path==='apply'){
-   check(adminDigest.length===64,503)
+   check(googleMode||adminDigest.length===64,503)
    const name=str(d.name,70)
    check(['Community','Professional','Enterprise'].includes(d.tier))
    check(one("SELECT count(*) n FROM applications WHERE stage='Pending'").n<200,429)

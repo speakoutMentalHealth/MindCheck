@@ -35,14 +35,21 @@ async function api(path,body={}){
  if(!r.ok)throw Error(r.status===404?'This event is closed or unavailable.':'Could not complete this request. Check access and try again.')
  return r.json()
 }
-function signIn(){root.innerHTML=`<main id="main" class="narrow stack">${brand}<section class="card"><h1>Organisation sign-in</h1><p>Use your individual access key issued by the programme administrator.</p><form id="login" class="stack"><label>Access key<input type="password" name="key" required autocomplete="off"></label><button>Open workspace</button><div role="alert" class="error"></div></form></section><section class="card"><h2>New partner?</h2><div id="availability" role="status">Checking availability…</div> <a href="mailto:speaaakout@gmail.com?subject=Outreach%20partnership">Contact SpeakOut</a></section><a href="${home}">Return to MindCheck</a></main>`
+const adminOrigin='https://speaakout-portal.web.app'
+let authPopup=null
+window.addEventListener('message',event=>{
+ if(!live||location.hostname!=='mindcheck-outreach.speakout-platform-api.workers.dev'||!authPopup||event.origin!==adminOrigin||event.source!==authPopup||event.data?.type!=='speakout-outreach-auth'||typeof event.data.token!=='string'||!$('#login'))return
+ authPopup=null
+ perform(async()=>{token=event.data.token;active=Date.now();await refresh()})
+})
+function signIn(){root.innerHTML=`<main id="main" class="narrow stack">${brand}<section class="card"><h1>Organisation sign-in</h1><p>Use your individual access key issued by the programme administrator.</p><form id="login" class="stack"><label>Access key<input type="password" name="key" required autocomplete="off"></label><button>Open workspace</button><div role="alert" class="error"></div></form></section>${location.hostname==='mindcheck-outreach.speakout-platform-api.workers.dev'?'<section class="card"><h2>SpeakOut approvals</h2><p>For the designated Google account only. Sessions expire after 15 minutes.</p>'+button('google','Administrator sign-in','light')+'</section>':''}<section class="card"><h2>New partner?</h2><div id="availability" role="status">Checking availability…</div> <a href="mailto:speaaakout@gmail.com?subject=Outreach%20partnership">Contact SpeakOut</a></section><a href="${home}">Return to MindCheck</a></main>`
  const slot=$('#availability')
  api('status').then(state=>{
  if(!slot.isConnected)return
- slot.innerHTML=state.applications?'<p>Use public organisation details only. Professional and Enterprise terms are agreed separately.</p>'+button('apply','Apply for access','light'):'<p>Online applications are awaiting administrator activation. For a partnership enquiry, contact SpeakOut without including personal health information.</p><p><a href="'+home+'outreach/">Explore the fictional workspace ↗</a></p>'
+ slot.innerHTML=state.applications?'<p>Use public organisation details only. Professional and Enterprise are quote-based and require manual approval. No automatic charges.</p>'+button('apply','Apply for access','light'):'<p>Online applications are awaiting administrator activation. For a partnership enquiry, contact SpeakOut without including personal health information.</p><p><a href="'+home+'outreach/">Explore the fictional workspace ↗</a></p>'
  }).catch(()=>{slot.textContent='Unable to confirm availability. Contact SpeakOut for assistance.'})
 }
-function logout(){token='';data=null;view='Overview';chosen='';dialog.close();signIn()}
+function logout(){authPopup=null;token='';data=null;view='Overview';chosen='';dialog.close();signIn()}
 async function refresh(){if(live){const current=token;const fresh=await api('dashboard');if(current!==token)return;data=fresh}render()}
 const status=e=>`<span class="pill ${e.open?'':'amber'}">${e.open?'Open':'Closed'}</span>`
 const total=()=>data.events.reduce((v,e)=>v+e.visits,0)
@@ -115,6 +122,7 @@ async function action(act,id){
  case 'suspend':case 'revoke':{
  const block=act==='suspend'&&!data.applications.find(a=>a.org===id).suspended
  modal('Confirm access change',form('access','<input type="hidden" name="operation" value="'+act+'"><input type="hidden" name="id" value="'+id+'"><input type="hidden" name="flag" value="'+block+'"><p>'+(act==='revoke'?'Revoke this individual key immediately?':block?'Suspend staff access and event links?':'Restore staff access and event links?')+'</p>','Confirm'));break}
+ case 'google':authPopup=window.open(adminOrigin+'/outreach-access.html','_blank','popup,width=520,height=680');if(!authPopup)throw Error('Allow pop-ups to open the verified sign-in window.');break
  case 'nav':view=id;chosen='';render();$('#main').focus();break
  case 'close':dialog.close();break
  case 'logout':logout();break
