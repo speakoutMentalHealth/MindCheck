@@ -24,6 +24,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
  db.exec(`CREATE TABLE IF NOT EXISTS applications(id TEXT PRIMARY KEY,name TEXT,tier TEXT,stage TEXT,created INTEGER,org TEXT);
  CREATE TABLE IF NOT EXISTS memberships(staff TEXT PRIMARY KEY, label TEXT, issued INTEGER);
  CREATE TABLE IF NOT EXISTS blocked(org TEXT PRIMARY KEY);
+ CREATE TABLE IF NOT EXISTS facilities(application TEXT PRIMARY KEY,kind TEXT,region TEXT,lga TEXT,office TEXT,interest TEXT);
  CREATE TABLE IF NOT EXISTS counts(event TEXT PRIMARY KEY,n INTEGER);`)
  const one=(q,...a)=>db.prepare(q).get(...a),all=(q,...a)=>db.prepare(q).all(...a),run=(q,...a)=>db.prepare(q).run(...a)
  const crypt=(value,id,open=false)=>contactCipher(key,value,id,open)
@@ -39,6 +40,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
   const t=Date.now()-30*86400000
   run('DELETE FROM cases WHERE created<?',t)
   run("DELETE FROM applications WHERE stage IN ('Pending','Declined') AND created<?",t)
+  run('DELETE FROM facilities WHERE application NOT IN (SELECT id FROM applications)')
   run("DELETE FROM audit WHERE at<?",Date.now()-90*86400000)
   run("INSERT OR REPLACE INTO counts SELECT e.id,coalesce(c.n,0)+count(*) FROM events e JOIN visits v ON v.event=e.id LEFT JOIN counts c ON e.id=c.event WHERE e.open=0 AND e.day<date(?,'unixepoch') GROUP BY e.id",Math.floor(t/1000))
   run('DELETE FROM visits WHERE event IN (SELECT id FROM events WHERE open=0 AND day<date(?,\'unixepoch\'))',Math.floor(t/1000))
@@ -52,13 +54,22 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
    const name=str(d.name,70)
    check(['Community','Professional','Enterprise'].includes(d.tier))
    check(one("SELECT count(*) n FROM applications WHERE stage='Pending'").n<200,429)
+   let facility
+   if(d.kind!==undefined){
+    check(['Primary health centre','Federal Medical Centre','General hospital','Teaching hospital','Private hospital','Specialist hospital','Other health facility'].includes(d.kind))
+    check(['Community outreach','Referral partnership','Both'].includes(d.interest))
+    const office=str(d.office,120)
+    check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(office))
+    facility=[d.kind,str(d.region,45),str(d.lga,60),office,d.interest]
+   }
    const code=uid()+uid()
    run("INSERT INTO applications VALUES(?,?,?,'Pending',?,NULL)",hash(code),name,d.tier,Date.now())
+   if(facility)run('INSERT INTO facilities VALUES(?,?,?,?,?,?)',hash(code),...facility)
    return {code,reference:hash(code).slice(0,12)}
   }
   if(admin){
    if(path==='dashboard')return {role:'administrator',org:{name:'SpeakOut',tier:'Platform'},events:[],cases:[],
-    applications:all('SELECT a.*, b.org suspended FROM applications a LEFT JOIN blocked b ON a.org=b.org ORDER BY created DESC LIMIT 500'),
+    applications:all('SELECT a.*, b.org suspended,f.kind,f.region,f.lga,f.office,f.interest FROM applications a LEFT JOIN facilities f ON f.application=a.id LEFT JOIN blocked b ON a.org=b.org ORDER BY a.created DESC LIMIT 500'),
     members:all('SELECT s.id,s.org,s.role,s.expires,m.label FROM staff s LEFT JOIN memberships m ON s.id=m.staff ORDER BY s.expires DESC LIMIT 500'),
     activity:all('SELECT action,at FROM audit ORDER BY at DESC LIMIT 30')}
    const id=str(d.id,64)

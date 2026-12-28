@@ -128,3 +128,22 @@ test('Production probe survives restarts, rejects key loss, substitutions and mo
  assert.equal(read(),'damaged')
  db.close()
 })
+
+test('Facility details restricted to administrator and purged after expiry',()=>{
+ const admin='a'.repeat(64)
+ const {db,route,purge}=service(':memory:',null,'https://test.invalid',createHash('sha256').update(admin).digest('hex'))
+ const f={name:'Test PHC',tier:'Community',kind:'Primary health centre',region:'FCT',lga:'Bwari',office:'office@example.invalid',interest:'Both'}
+ for(const invalid of [{office:'bad'},{kind:'bad'},{interest:'bad'},{region:''}])assert.throws(()=>route('apply',{...f,...invalid},''))
+ const {code}=route('apply',f,'')
+ const item=route('dashboard',{},admin).applications[0]
+ assert.equal(item.office,f.office)
+ route('decide',{id:item.id,decision:'Approve',verified:true},admin)
+ const view=route('dashboard',{},code)
+ assert(!JSON.stringify(view).includes(f.office))
+ assert.equal(view.org.clinical,0)
+ route('apply',f,'')
+ db.exec('UPDATE applications SET created=0')
+ purge()
+ assert.equal(db.prepare('SELECT count(*) n FROM facilities').get().n,1)
+ db.close()
+})
