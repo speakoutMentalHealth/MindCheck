@@ -35,7 +35,13 @@ async function api(path,body={}){
  if(!r.ok)throw Error(r.status===404?'This event is closed or unavailable.':'Could not complete this request. Check access and try again.')
  return r.json()
 }
-function signIn(){root.innerHTML=`<main id="main" class="narrow stack">${brand}<section class="card"><h1>Organisation sign-in</h1><p>Use your individual access key issued by the programme administrator.</p><form id="login" class="stack"><label>Access key<input type="password" name="key" required autocomplete="off"></label><button>Open workspace</button><div role="alert" class="error"></div></form></section><section class="card"><h2>New partner?</h2><p>Apply for a workspace for your organisation. No participant information is required. Professional and Enterprise terms are agreed separately.</p>${button('apply','Apply for access','light')} <a href="mailto:speaaakout@gmail.com?subject=Outreach%20partnership">Contact SpeakOut</a></section><a href="${home}">Return to MindCheck</a></main>`}
+function signIn(){root.innerHTML=`<main id="main" class="narrow stack">${brand}<section class="card"><h1>Organisation sign-in</h1><p>Use your individual access key issued by the programme administrator.</p><form id="login" class="stack"><label>Access key<input type="password" name="key" required autocomplete="off"></label><button>Open workspace</button><div role="alert" class="error"></div></form></section><section class="card"><h2>New partner?</h2><div id="availability" role="status">Checking availability…</div> <a href="mailto:speaaakout@gmail.com?subject=Outreach%20partnership">Contact SpeakOut</a></section><a href="${home}">Return to MindCheck</a></main>`
+ const slot=$('#availability')
+ api('status').then(state=>{
+ if(!slot.isConnected)return
+ slot.innerHTML=state.applications?'<p>Use public organisation details only. Professional and Enterprise terms are agreed separately.</p>'+button('apply','Apply for access','light'):'<p>Online applications are awaiting administrator activation. For a partnership enquiry, contact SpeakOut without including personal health information.</p><p><a href="'+home+'outreach/">Explore the fictional workspace ↗</a></p>'
+ }).catch(()=>{slot.textContent='Unable to confirm availability. Contact SpeakOut for assistance.'})
+}
 function logout(){token='';data=null;view='Overview';chosen='';dialog.close();signIn()}
 async function refresh(){if(live){const current=token;const fresh=await api('dashboard');if(current!==token)return;data=fresh}render()}
 const status=e=>`<span class="pill ${e.open?'':'amber'}">${e.open?'Open':'Closed'}</span>`

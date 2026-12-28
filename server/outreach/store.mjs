@@ -45,6 +45,7 @@ export function createStore(db,key,origin,adminDigest=""){
  function route(path,d,token){
   const admin=adminDigest.length===64 && token.length>=32 && hash(token)===adminDigest
   const auditAdmin=(subject)=>run('INSERT INTO audit VALUES(?,?,?,?)','administrator',path,subject,Date.now())
+  if(path==='status')return {service:'MindCheck Outreach',applications:/^[a-f0-9]{64}$/.test(adminDigest),clinical:false}
   if(path==='apply'){
    check(adminDigest.length===64,503)
    const name=str(d.name,70)
