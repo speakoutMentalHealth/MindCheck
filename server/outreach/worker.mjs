@@ -78,7 +78,7 @@ export default {async fetch(request,env){
  if(path.startsWith('/outreach/api/')){
   if(request.method!=='POST'||request.headers.get('origin')!==url.origin||request.headers.get('content-type')!=='application/json')return unavailable(403)
   if(!request.headers.has('content-length')||Number(request.headers.get('content-length'))>100000)return unavailable(413)
-  if(!/^\/outreach\/api\/(status|education-status|education|apply|dashboard|issue|revoke|suspend|decide|event|visit|toggle|create|logo)$/.test(path))return unavailable(404)
+  if(!/^\/outreach\/api\/(status|education-status|education|apply|application-status|cancel-application|dashboard|issue|revoke|suspend|decide|event|visit|toggle|create|logo)$/.test(path))return unavailable(404)
   return env.REGISTRY.get(env.REGISTRY.idFromName('speakout-outreach-v1')).fetch(request)
  }
  if(request.method!=='GET'||!/^\/outreach\/(index\.html|style\.css|app\.js|qr\.js|LICENSE\.txt)?$/.test(path))return unavailable(404)
