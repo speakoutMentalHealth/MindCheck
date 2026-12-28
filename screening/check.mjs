@@ -1,0 +1,48 @@
+import {score,rules} from './score.mjs'
+import {items} from './questions.mjs'
+const $=s=>document.querySelector(s),screen=$('#screen'),support=$('#support')
+function allowed(){try{return sessionStorage.getItem('mc-age-entry-band')==='adult'&&sessionStorage.getItem('mc-age-entry-adult')==='1'}catch{return false}}
+const choices={who:['At no time','Some of the time','Less than half the time','More than half the time','Most of the time','All of the time'],pss:['Never','Almost never','Sometimes','Fairly often','Very often']}
+const companion={who:'https://cdn.who.int/media/docs/default-source/mental-health/who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf',pss:'https://www.cmu.edu/dietrich/psychology/stress-immunity-disease-lab/scales/html/pssscoring.html'}
+let current=''
+function reset(){
+ screen.replaceChildren();screen.hidden=true;support.hidden=true;current=''
+ document.querySelectorAll('#tools button').forEach(b=>b.setAttribute('aria-pressed','false'))
+}
+function select(k){
+ reset();current=k
+ const r=rules[k],options=choices[k]||['Not at all','Several days','More than half the days','Nearly every day']
+ $('#'+k).setAttribute('aria-pressed','true')
+ screen.innerHTML=`<div class="bar"><h2 tabindex="-1">${r.name} · ${r.title}</h2><button class="ghost" id="clear">Clear & exit</button></div>
+ <p>${r.period} · ${r.count} questions</p>${companion[k]?`<p>Use your completed ${r.name} questionnaire. Enter each original response in order, without adjusting any scores. <a target="_blank" rel="noreferrer" href="${companion[k]}">${k==='who'?'Open WHO questionnaire':'Scoring reference'} ↗</a></p>`:'<p>Over the last two weeks, how often have you been bothered by these problems?</p>'}
+ <div id="questions">${Array.from({length:r.count},(_,i)=>`<fieldset><legend>${i+1}. ${items[k]?.[i]||'Response on your '+r.name+' form'}</legend><div class="choices">${options.map((v,n)=>`<label><input type="radio" autocomplete="off" name="q${i}" value="${n}">${v}</label>`).join('')}</div></fieldset>`).join('')}</div>
+ <p id="progress" role="status"></p><button id="show" class="wide">See my result</button><div id="result" hidden tabindex="-1"></div><button id="finish" class="ghost wide">Clear answers</button>`
+ screen.hidden=false
+ const clear=()=>{reset();$('#'+k).focus()}
+ $('#finish').onclick=$('#clear').onclick=clear
+ const values=()=>Array.from(screen.querySelectorAll('fieldset'),f=>f.querySelector(':checked')?.value)
+ const update=()=>{
+  const v=values()
+  $('#progress').textContent=v.filter(x=>x!==undefined).length+' of '+r.count+' answered'
+  $('#result').replaceChildren();$('#result').hidden=true
+  if(k==='phq'&&Number(v[8])>0&&support.hidden){support.hidden=false;support.focus();support.scrollIntoView({block:'center'})}
+ }
+ $('#questions').onchange=update;update()
+ $('#show').onclick=()=>{
+  const v=values(),missing=v.indexOf(undefined)
+  if(missing>=0){$('#progress').textContent='Please complete item '+(missing+1)+' or clear your answers.';const f=screen.querySelectorAll('fieldset')[missing];f.querySelector('input').focus();f.scrollIntoView({block:'center'});return}
+  const result=score(k,v.map(Number)),out=$('#result')
+  out.innerHTML=`<h2>${r.name} · ${result.total} / ${r.count*r.max}${result.percent===null?'':' · '+result.percent+'%'}</h2><p>${result.label}</p><p>This is a screening result. A professional can help you interpret it in context.</p><a href="../suicide-support.html">Support and safety resources</a>`
+  out.hidden=false;const target=result.attention?support:out;target.focus();target.scrollIntoView({block:'center'})
+ }
+ screen.querySelector('h2').focus();screen.scrollIntoView({block:'start'})
+}
+function start(){
+ if(!allowed()){location.replace('../age-entry.html');return}
+ reset();$('#tools').innerHTML=Object.entries(rules).map(([k,r])=>`<button id="${k}" aria-pressed="false"><strong>${r.title}</strong><span>${r.name}</span><small>${companion[k]?'Score a completed form':'Start self-check'}</small></button>`).join('')
+ $('#content').hidden=false
+ for(const b of $('#tools').children)b.onclick=()=>{if(current&&screen.querySelector(':checked')&&!confirm('Clear these answers and start again?'))return;select(b.id)}
+}
+window.addEventListener('pagehide',()=>{reset();$('#content').hidden=true})
+window.addEventListener('pageshow',e=>{if(e.persisted)start()})
+start()
