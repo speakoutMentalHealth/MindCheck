@@ -1,0 +1,35 @@
+name: Clinical lab synthetic checks
+on:
+  pull_request:
+    paths:
+      - 'server/clinical-lab/**'
+      - '.github/workflows/clinical-lab.yml'
+  push:
+    branches:
+      - 'feature/mindcheck-clinical-readiness-2026'
+    paths:
+      - 'server/clinical-lab/**'
+      - '.github/workflows/clinical-lab.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test server/clinical-lab/*.test.mjs
+  local-preview-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node server/clinical-lab/preview-smoke.cjs
