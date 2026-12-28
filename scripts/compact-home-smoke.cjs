@@ -17,6 +17,9 @@ try{
   if(width===390)await page.screenshot({path:'/tmp/mc-compact-welcome.png'});
   await page.locator('.mc-primary-action').click();await page.locator('#homeSection.active').waitFor();
   assert.equal(await page.locator('.mc-primary-action').innerText(),'My Mental Health Companion →','welcome CTA label');
+  const links=page.locator("#homeSection .mc-platforms a");assert.equal(await links.count(),3);assert.equal(await page.locator(".mc-front-door .mc-platforms").count(),0);
+  assert.deepEqual(await links.evaluateAll(els=>els.map(e=>e.getAttribute("href"))),["https://mindcheck-outreach.speakout-platform-api.workers.dev/outreach/","https://mindcheck-outreach.speakout-platform-api.workers.dev/outreach/#facilities","screening/"]);
+  for(const link of await links.all()){const box=await link.boundingBox();assert(box&&box.height>=44&&box.y+box.height<height-65&&box.x>=0&&box.x+box.width<=width+1)}
   const homeSize=await page.evaluate(()=>({overflow:document.documentElement.scrollHeight-innerHeight,width:document.documentElement.scrollWidth}));
   if(width<=430)assert(homeSize.overflow<=60,'dashboard excessive scroll '+JSON.stringify({width,height,...homeSize}));
   for(const id of ['mcOpenBreathing','mcOpenJourney']){const b=await page.locator('#'+id).boundingBox();assert(b.y+b.height<height-65,'home tools above navigation');}
