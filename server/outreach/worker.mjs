@@ -1,7 +1,7 @@
 import {lesson,topicOf,selectPrompt} from './education.mjs'
 import {approvedIdentity} from './identity.mjs'
 import {DurableObject} from 'cloudflare:workers'
-import {createStore} from './store.mjs'
+import {createStore,verifyContactKey} from './store.mjs'
 import {createHash} from 'node:crypto'
 const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Content-Security-Policy':"frame-ancestors 'none'; base-uri 'none'"}
 const result=(data,status=200)=>Response.json(data,{headers,status})
@@ -18,7 +18,12 @@ export class OutreachRegistry extends DurableObject{
   })}
   this.inflight=new Map()
   this.ai=env.AI
-  this.store=createStore(db,null,'https://mindcheck-outreach.speakout-platform-api.workers.dev','',true)
+  const origin='https://mindcheck-outreach.speakout-platform-api.workers.dev'
+  this.store=createStore(db,null,origin,'',true)
+  const verified=verifyContactKey(db,env.OUTREACH_CONTACT_KEY_V1)
+  this.encryptionReady=!!verified
+  // Contact collection requires separate clinical activation. Keep store unkeyed.
+  verified?.fill(0)
   sql.exec('CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,n INTEGER,untilTime INTEGER)')
  }
  async training(k){
@@ -46,7 +51,7 @@ export class OutreachRegistry extends DurableObject{
    const health=await this.training('readiness')
    return result({mode:'staff-education',assisted:health.assisted})
   }
-  if(path==='status')return result({service:'MindCheck Outreach',applications:true,auth:'SpeakOut Google',clinical:false})
+  if(path==='status')return result({service:'MindCheck Outreach',applications:true,contactEncryptionReady:this.encryptionReady,auth:'SpeakOut Google',clinical:false})
   const now=Date.now(),interval=path==='apply'?3600000:60000
   const bucket=digest(request.headers.get('cf-connecting-ip')+'|'+Math.floor(now/interval)+'|'+(path==='apply'?'signup':'api'))
   if(!await this.ctx.storage.getAlarm())await this.ctx.storage.setAlarm(now+3600000)
