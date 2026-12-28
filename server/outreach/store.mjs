@@ -3,6 +3,14 @@ const uid=()=>randomBytes(18).toString('base64url')
 const hash=s=>createHash('sha256').update(s).digest('hex')
 const check=(x,status=400)=>{if(!x)throw Object.assign(Error('Rejected'),{status})}
 const str=(s,n)=>{check(typeof s==='string'&&s.trim()&&s.length<=n&&!/[<>\x00-\x1f]/.test(s));return s.trim()}
+const lagosDay=ms=>new Date(ms+3600000).toISOString().slice(0,10)
+export function queueStatus(c,now=Date.now()){
+ if(c.state==='Closed')return 'Closed'
+ if(c.state==='Requested')return 'New request'
+ if(c.state!=='Follow-up')return 'Awaiting review'
+ const today=lagosDay(now)
+ return c.due<today?'Overdue':c.due===today?'Due today':'Scheduled'
+}
 export function createStore(db,key,origin,adminDigest="",googleMode=false){
  check((!key||key.length===32)&&new URL(origin).origin===origin)
 
@@ -116,6 +124,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
   if(path==='dashboard'){
    const events=all('SELECT e.*, (SELECT count(*) FROM visits WHERE event=e.id)+coalesce((SELECT n FROM counts WHERE event=e.id),0) visits FROM events e WHERE org=? ORDER BY day DESC',org.id)
    const cases=role==='clinician'&&org.clinical?all('SELECT c.id,c.event,c.state,c.due,c.created FROM cases c JOIN events e ON c.event=e.id WHERE e.org=? ORDER BY c.created DESC',org.id):[]
+   for(const c of cases)c.priority=queueStatus(c)
    const outcomes=all("SELECT c.event,count(*) AS requests,sum(c.state='Closed') AS closed,sum(c.state='Follow-up') AS followups,sum(c.state='Referred') AS referrals FROM cases c JOIN events e ON e.id=c.event WHERE e.org=? GROUP BY c.event HAVING count(*)>=10",org.id)
    if(org.clinical)for(const row of outcomes){
     const event=events.find(e=>e.id===row.event)
@@ -127,10 +136,11 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
   if(path==='case'||path==='contact'){
    check(role==='clinician'&&org.clinical,403)
    const c=one('SELECT c.* FROM cases c JOIN events e ON c.event=e.id WHERE e.org=? AND c.id=?',org.id,str(d.id,30));check(c,404)
-   check(c.state!=='Closed',409)
+   check(c.state!=='Closed'&&c.created>Date.now()-30*86400000,409)
    if(path==='contact'){audit(c.id);return {phone:crypt(c.contact,c.id,true)}}
    check(({Requested:['Contacted','Closed'],Contacted:['Referred','Follow-up','Closed'],Referred:['Follow-up','Closed'],'Follow-up':['Follow-up','Closed']})[c.state]?.includes(d.state))
    const due=d.state==='Follow-up'?date(d.due):''
+   if(due)check(due>=lagosDay(Date.now())&&due<lagosDay(c.created+30*86400000))
    run('UPDATE cases SET state=?, due=?, contact=? WHERE id=?',d.state,due,d.state==='Closed'?'':c.contact,c.id);audit(c.id);return {ok:true}
   }
   check(role==='manager',403)

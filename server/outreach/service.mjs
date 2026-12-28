@@ -1,4 +1,5 @@
 // Node 24. Bind only behind a TLS proxy with rate limits. No external dependencies.
+import {lesson,topicOf} from './education.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {createStore} from './store.mjs'
 import {createServer} from 'node:http'
@@ -24,7 +25,7 @@ export function service(file,key,origin,adminDigest=''){
    let body='';req.setEncoding('utf8');for await(const chunk of req){body+=chunk;check(body.length<=100000,413)}
    const data=JSON.parse(body);check(data&&typeof data==='object')
    const reply=route(path.slice(14),data,(req.headers.authorization||'').replace(/^Bearer /,''))
-   res.setHeader('Content-Type','application/json');res.end(JSON.stringify(reply))
+   res.setHeader('Content-Type','application/json');res.end(JSON.stringify(path.endsWith("/education")&&reply.allowed?lesson(topicOf(data),null):reply))
   }catch(e){res.writeHead(e.status|| (e instanceof SyntaxError?400:500));res.end('{}')}
  })
  return {db,server,route,addOrg,grant,purge}

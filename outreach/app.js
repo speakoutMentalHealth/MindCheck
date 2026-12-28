@@ -70,14 +70,17 @@ function list(){
  return data.events.map(e=>`<div class="item"><div class="bar"><b>${esc(e.title)}</b>${status(e)}</div><small>${fmt(e.day)} · ${esc(e.venue)}</small><p>${e.visits} check-ins · Target ${e.target}</p><div class="row">${e.open?button('invite','Link & QR','light',e.id):''}${button('report','Report','ghost',e.id)}${manager()?button('toggle',e.open?'Close event':'Open event','ghost',e.id):''}</div></div>`).join('')||'<p>No events yet.</p>'
 }
 function overview(){
+ if(data.role==='clinician')return clinicalHome()
  const e=data.events.find(e=>e.open)
  return `<div class="hero">${illustration}<p class="eyebrow">${e?'Open for check-in':'Plan your next event'}</p><h2>${e?esc(e.title):'Bring support closer.'}</h2><p>${e?fmt(e.day)+' · '+esc(e.venue):'Create an event and share a QR code with your community.'}</p><div class="row">${e?button('invite','View event QR ↗','light',e.id):button('nav','View events','light','Events')}${button('nav','View reports','ghost','Reports')}</div></div>
  <div class="stats">${[['Check-ins',total(),'All events'],['Open events',data.events.filter(e=>e.open).length,'Accepting visits'],['Events',data.events.length,'Open and closed']].map(([a,b,c])=>`<div class="card"><b>${a}</b><div class="num">${b}</div><small>${c}</small></div>`).join('')}</div>
- <div class="split"><div class="card"><h2>Programme activity</h2>${data.events.slice(0,4).map(x=>`<section><div class="bar"><b>${esc(x.title)}</b><small>${x.visits} / ${x.target}</small></div><progress aria-label="${esc(x.title)} attendance" max="${x.target}" value="${Math.min(x.target,x.visits)}"></progress></section>`).join('')||'No activity yet.'}</div>
+ ${programme()}<div class="split"><div class="card"><h2>Programme activity</h2>${data.events.slice(0,4).map(x=>`<section><div class="bar"><b>${esc(x.title)}</b><small>${x.visits} / ${x.target}</small></div><progress aria-label="${esc(x.title)} attendance" max="${x.target}" value="${Math.min(x.target,x.visits)}"></progress></section>`).join('')||'No activity yet.'}</div>
  <div class="card"><h2>Before doors open</h2><p>Scan the event QR. Confirm who will handle requests for support and where to find urgent help.</p>${button('guide','Open field guide')}</div></div>`
 }
 function referrals(){
- return `<section class="card"><h2>Clinical follow-up</h2><p>${'Only requests with callback consent appear here.'} This queue is not monitored for emergencies.</p>${data.cases.map(c=>`<div class="item"><div class="bar"><strong>Case ${esc(c.id.slice(-6))}</strong><span class="pill">${esc(c.state)}</span></div><p>${esc(eventBy(c.event)?.title)} ${c.due?' · Due '+fmt(c.due):''}</p>${c.state==='Closed'?'Contact removed':button('manage','Review request','light',c.id)}</div>`).join('')||'No callback requests.'}</section>`
+ const order=['Overdue','Due today','New request','Awaiting review','Scheduled','Closed']
+ const sorted=[...data.cases].sort((a,b)=>order.indexOf(a.priority)-order.indexOf(b.priority)||a.due.localeCompare(b.due)||a.created-b.created)
+ return `<section class="card"><h2>Clinical follow-up</h2><p>${'Only requests with callback consent appear here.'} This queue is not monitored for emergencies.</p><small>Dates use West Africa Time. No automatic calls are placed.</small>${sorted.map(c=>`<div class="item"><div class="bar"><strong>Case ${esc(c.id.slice(-6))}</strong><span class="pill">${esc(c.state)}</span></div><p><b>${esc(c.priority)}</b> · ${esc(eventBy(c.event)?.title)} ${c.due?' · Due '+fmt(c.due):''}</p>${c.state==='Closed'?'Contact removed':button('manage','Review request','light',c.id)}</div>`).join('')||'No callback requests.'}</section>`
 }
 function report(){
  const rows=chosen?[eventBy(chosen)].filter(Boolean):data.events
@@ -95,7 +98,7 @@ function render(){
  if(!pages[view])view='Overview'
  root.innerHTML=`<div class="layout"><aside>${brand}<nav aria-label="Organisation">${Object.keys(pages).map(k=>`<button data-act="nav" data-id="${k}" ${view===k?'aria-current="page"':''}>${icon(k)}${k}</button>`).join('')}</nav><div class="sidebarBottom">${button('guide','Offline field guide','light')}<a href="${home}">← Back to MindCheck</a></div></aside>
  <main id="main" tabindex="-1"><div class="bar top"><div class="row">${logo(data.org)}<b>${esc(data.org.name)}</b></div><div class="row"><span class="pill">${esc(data.role)}</span>${button('logout','Sign out')}</div></div>
- <div class="bar"><h1>${view==='Overview'?'Outreach overview':view}</h1>${manager()&&['Events','Overview'].includes(view)?button('new','＋ New event',''):''}</div>
+ <div class="bar"><h1>${view==='Overview'?(data.role==='clinician'?'Clinical dashboard':'Outreach overview'):view}</h1>${manager()&&['Events','Overview'].includes(view)?button('new','＋ New event',''):''}</div>
  ${pages[view]()}<section class="bar"><small>${'Updated '+new Date().toLocaleTimeString()+' · Refreshes every 30 seconds'}</small><a href="${home}">MindCheck ↗</a></section><div class="error" role="alert"></div></main></div>`
 }
 const input=(label,name,type='text',extra='')=>`<label>${label}<input required type="${type}" name="${name}" ${extra}></label>`
@@ -111,7 +114,7 @@ function invite(e){
 }
 function manage(c){
  const states={Requested:['Contacted','Closed'],Contacted:['Referred','Follow-up','Closed'],Referred:['Follow-up','Closed'],'Follow-up':['Follow-up','Closed']}
- modal('Case '+esc(c.id.slice(-6)),`<p>Consent for a phone callback only. Closing permanently removes contact details.</p>${button('phone','Reveal callback number','ghost',c.id)}<p id="phone"></p>`+form('case',`<input type="hidden" name="id" value="${esc(c.id)}"><label>Next step<select name="state">${states[c.state].map(x=>'<option>'+x+'</option>').join('')}</select></label><label>Due date for follow-up<input type="date" name="due"></label>`,'Save update'))
+ modal('Case '+esc(c.id.slice(-6)),`<p>Consent for a phone callback only. Closing permanently removes contact details.</p>${button('phone','Reveal callback number','ghost',c.id)}<p id="phone"></p>`+form('case',`<input type="hidden" name="id" value="${esc(c.id)}"><label>Next step<select name="state">${states[c.state].map(x=>'<option>'+x+'</option>').join('')}</select></label><label>Due date for follow-up<input type="date" name="due" min="${new Date(Date.now()+3600000).toISOString().slice(0,10)}" max="${new Date(c.created+29*86400000+3600000).toISOString().slice(0,10)}"></label>`,'Save update'))
 }
 let eventInfo
 async function participant(id){
@@ -135,6 +138,18 @@ async function action(act,id){
  const block=act==='suspend'&&!data.applications.find(a=>a.org===id).suspended
  modal('Confirm access change',form('access','<input type="hidden" name="operation" value="'+act+'"><input type="hidden" name="id" value="'+id+'"><input type="hidden" name="flag" value="'+block+'"><p>'+(act==='revoke'?'Revoke this individual key immediately?':block?'Suspend staff access and event links?':'Restore staff access and event links?')+'</p>','Confirm'));break}
  case 'google':authPopup=window.open(adminOrigin+'/outreach-access.html','_blank','popup,width=520,height=680');if(!authPopup)throw Error('Allow pop-ups to open the verified sign-in window.');break
+ case 'brief':{
+  const lesson=await api('education',{topic:'readiness'})
+  if(!$('#briefing')||data?.role!=='clinician')return
+  $('#briefing').innerHTML='<h3>'+(lesson.assisted?'AI-selected starting point':'Standard briefing')+'</h3><ol>'+[lesson.first,...lesson.questions].filter(Boolean).map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'
+  $('#briefing').focus();break}
+ case 'plan':{
+  if(data?.role!=='clinician')return
+  modal('Prepare an adult handover',form('plan',`<p>Record only what has been confirmed. This does not send a referral.</p>
+   <label class="check"><input type="checkbox" required name="adult">Adult status confirmed</label>
+   <label class="check"><input type="checkbox" required name="permission">Permission to discuss a referral confirmed</label>
+   <label class="check"><input type="checkbox" name="accepted">Receiving team accepted the referral</label>
+   <label class="check"><input type="checkbox" name="next">Next contact and fallback agreed</label>`,'Review handover'));break}
  case 'education':{
   const lesson=await api('education',{topic:id})
   if(view!=='Training'||data?.role!=='clinician')return
@@ -169,6 +184,10 @@ async function action(act,id){
 async function submit(f){
  const values=Object.fromEntries(new FormData(f))
  switch(f.getAttribute('id')){
+ case 'plan':{
+  if(data?.role!=='clinician'||!values.adult||!values.permission)return
+  modal('Handover summary','<p>Adult status and permission to discuss a referral confirmed by staff.</p><ul><li>'+(values.accepted?'Receiving team acceptance confirmed.':'Pending — confirm acceptance with the receiving team.')+'</li><li>'+(values.next?'Next contact and backup agreed.':'Pending — agree the next contact and fallback.')+'</li></ul><p>Verify these details before recording them in the approved system. No referral has been sent.</p>'+button('close','Clear summary','light'))
+  return}
  case 'apply':case 'issue':{
  const issued=await api(f.getAttribute('id'),values)
  const access=issued.code||issued.access
@@ -252,4 +271,18 @@ function training(){
  <div class="row">${[['consent','Consent'],['privacy','Privacy'],['handover','Handover'],['followup','Follow-up']].map(([k,v])=>button('education',v,'light',k)).join('')}</div></section>
  <section id="lesson" class="card" tabindex="-1" aria-live="polite">Select a topic to begin.</section>
  <section class="card"><h2>Phone referral</h2><p>Nagari Hospital, Keffi · 24/7</p><div class="row"><a href="tel:+2349033126900">Call +234 903 312 6900</a><a href="${home}clinician-referral-preparation.html">Clinician checklist</a></div></section>`
+}
+
+function clinicalHome(){
+ const entries=data.cases
+ return `<section class="hero"><p class="eyebrow">Clinical workspace · Adults 18+</p><h2>Referral desk</h2><p>Confirm consent before coordinating a referral. Keep patient details in your approved clinical record system.</p><div class="row"><a class="btn light" href="tel:+2349033126900">Call Nagari Hospital</a><a class="btn ghost" href="${home}care/">Plan follow-up</a></div></section>
+ ${clinical()?'<div class="stats">'+['Overdue','Due today','New request'].map(label=>'<div class="card"><b>'+label+'</b><div class="num">'+entries.filter(c=>c.priority===label).length+'</div></div>').join('')+'</div>'+button('nav','Open callbacks','light','Referrals'):'<p class="help">Direct phone referrals only. This workspace does not receive patient requests.</p>'}
+ <div class="split"><section class="card"><p class="eyebrow">Team briefing</p><h2>Prepare the desk</h2><p>Get a suggested order for a fixed checklist. No patient information goes to the model.</p>${button('brief','Prepare briefing','light')}<div id="briefing" tabindex="-1" aria-live="polite"></div></section>
+ <section class="card"><p class="eyebrow">Visit planning</p><h2>Handover checklist</h2><p>Make a temporary summary for this conversation. Choices stay in this window and clear when closed.</p>${button('plan','Start handover','light')}</section></div>`
+}
+function programme(){
+ const open=data.events.filter(e=>e.open),target=open.reduce((n,e)=>n+e.target,0)
+ const visits=open.reduce((n,e)=>n+e.visits,0)
+ return `<section class="card"><div class="bar"><h2>Open programmes</h2>${button('nav','All events','ghost','Events')}</div>
+ ${open.length?'<p>'+visits+' check-ins across open events · combined target '+target+'</p>'+open.map(e=>'<div class="bar item"><div><b>'+esc(e.title)+'</b><br><small>'+esc(e.venue)+' · '+Math.max(0,e.target-e.visits)+' remaining to target</small></div>'+button('report','Event report','light',e.id)+'</div>').join(''):'<p>No events are accepting check-ins.</p>'}</section>`
 }
