@@ -26,14 +26,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
  CREATE TABLE IF NOT EXISTS blocked(org TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS counts(event TEXT PRIMARY KEY,n INTEGER);`)
  const one=(q,...a)=>db.prepare(q).get(...a),all=(q,...a)=>db.prepare(q).all(...a),run=(q,...a)=>db.prepare(q).run(...a)
- function crypt(value,id,open=false){
-  const b=open?Buffer.from(value,'base64'):randomBytes(12),iv=b.subarray(0,12)
-  const c=(open?createDecipheriv:createCipheriv)('aes-256-gcm',key,iv)
-  c.setAAD(Buffer.from(id))
-  if(open)c.setAuthTag(b.subarray(12,28))
-  const out=Buffer.concat([c.update(open?b.subarray(28):Buffer.from(value)),c.final()])
-  return open?out.toString():Buffer.concat([iv,c.getAuthTag(),out]).toString('base64')
- }
+ const crypt=(value,id,open=false)=>contactCipher(key,value,id,open)
  function addOrg(name,tier='Community'){
   check(['Community','Professional','Enterprise'].includes(tier))
   const id=uid();run("INSERT INTO orgs VALUES(?,?,?,0,'')",id,str(name,70),tier);return id
@@ -160,4 +153,31 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
  }
  function date(v){check(/^\d{4}-\d\d-\d\d$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v);return v}
  return {route,addOrg,grant,purge}
+}
+
+export function contactCipher(key,value,id,open=false){
+  const b=open?Buffer.from(value,'base64'):randomBytes(12),iv=b.subarray(0,12)
+  const c=(open?createDecipheriv:createCipheriv)('aes-256-gcm',key,iv)
+  c.setAAD(Buffer.from(id))
+  if(open)c.setAuthTag(b.subarray(12,28))
+  const out=Buffer.concat([c.update(open?b.subarray(28):Buffer.from(value)),c.final()])
+  return open?out.toString():Buffer.concat([iv,c.getAuthTag(),out]).toString('base64')
+ }
+
+// The probe uses the contact cipher, but is separate from all patient tables.
+// Never overwrite an existing probe or bootstrap over previously stored contacts.
+export function verifyContactKey(db,secret){
+ try{
+  if(typeof secret!=='string'||!/^[A-Za-z0-9+/]{43}=$/.test(secret))return null
+  const key=Buffer.from(secret,'base64')
+  if(key.length!==32||key.toString('base64')!==secret)return null
+  db.exec('CREATE TABLE IF NOT EXISTS contact_key_check(version INTEGER PRIMARY KEY, sealed TEXT NOT NULL)')
+  const read=()=>db.prepare('SELECT sealed FROM contact_key_check WHERE version=1').get()
+  const aad='MindCheck:contact-key:v1',marker='outreach-probe'
+  if(!read()){
+   if(db.prepare("SELECT 1 AS present FROM cases WHERE contact<>'' LIMIT 1").get())return null
+   db.prepare('INSERT OR IGNORE INTO contact_key_check VALUES(1,?)').run(contactCipher(key,marker,aad))
+  }
+  return contactCipher(key,read().sealed,aad,true)===marker?key:null
+ }catch{return null}
 }
