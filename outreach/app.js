@@ -35,7 +35,7 @@ async function api(path,body={}){
  if(!r.ok)throw Error(r.status===404?'This event is closed or unavailable.':'Could not complete this request. Check access and try again.')
  return r.json()
 }
-const adminOrigin='https://speaakout-portal.web.app'
+const adminOrigin='https://speakoutmentalhealth.org'
 let authPopup=null
 window.addEventListener('message',event=>{
  if(!live||location.hostname!=='mindcheck-outreach.speakout-platform-api.workers.dev'||!authPopup||event.origin!==adminOrigin||event.source!==authPopup||event.data?.type!=='speakout-outreach-auth'||typeof event.data.token!=='string'||!$('#login'))return
