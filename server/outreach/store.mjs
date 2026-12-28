@@ -49,6 +49,20 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
   const admin=googleMode?verifiedOwner===true:adminDigest.length===64 && token.length>=32 && hash(token)===adminDigest
   const auditAdmin=(subject)=>run('INSERT INTO audit VALUES(?,?,?,?)','administrator',path,subject,Date.now())
   if(path==='status')return {service:'MindCheck Outreach',applications:googleMode||/^[a-f0-9]{64}$/.test(adminDigest),clinical:false}
+  if(path==='application-status'||path==='cancel-application'){
+   check(typeof token==='string'&&/^[a-zA-Z0-9_-]{48}$/.test(token),403)
+   const id=hash(token),a=one('SELECT stage,created FROM applications WHERE id=?',id)
+   const until=a?.created+30*86400000
+   check(a&&until>Date.now(),403)
+   if(path==='cancel-application'){
+    check(d.confirm===true,400)
+    check(a.stage==='Pending',409)
+    run('DELETE FROM facilities WHERE application=?',id)
+    run("DELETE FROM applications WHERE id=? AND stage='Pending'",id)
+    return {stage:'Withdrawn'}
+   }
+   return {stage:a.stage,reference:id.slice(0,12),until}
+  }
   if(path==='apply'){
    check(googleMode||adminDigest.length===64,503)
    const name=str(d.name,70)
@@ -74,7 +88,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
     activity:all('SELECT action,at FROM audit ORDER BY at DESC LIMIT 30')}
    const id=str(d.id,64)
    if(path==='decide'){
-    const a=one("SELECT * FROM applications WHERE id=? AND stage='Pending'",id);check(a,409)
+    const a=one("SELECT * FROM applications WHERE id=? AND stage='Pending'",id);check(a&&a.created+30*86400000>Date.now(),409)
     check(['Approve','Decline'].includes(d.decision))
     let org=null
     if(d.decision==='Approve'){

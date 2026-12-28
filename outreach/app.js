@@ -21,11 +21,13 @@ function modal(title,body){
 }
 dialog.onclose=()=>{dialog.replaceChildren();clearTimeout(timer)}
 function fail(e){const el=dialog.open?dialog.querySelector('.error'):$('.error');if(el)el.textContent=e.message;else tell(e.message)}
-async function api(path,body={}){
+async function api(path,body={},credential=token){
  if(!live)throw Error('Open the organisation workspace to continue.')
  const headers={'Content-Type':'application/json'}
- if(token)headers.Authorization='Bearer '+token
+ if(credential)headers.Authorization='Bearer '+credential
  const r=await fetch('/outreach/api/'+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
+ if(r.status===403&&['application-status','cancel-application'].includes(path))throw Error('Check the original application key. Tracking ends 30 days after submission.')
+ if(r.status===409&&path==='cancel-application')throw Error('The application has already been reviewed. Check its status again.')
  if(r.status===401){logout();throw Error('Access unavailable. Check your key or sign in again. Pending applications need approval.')}
  if(r.status===429)throw Error('Too many requests. Please wait before trying again.')
  if(r.status===503)throw Error('Registration awaits administrator activation. Please contact SpeakOut.')
@@ -51,7 +53,7 @@ function signIn(){
  <div class="accessPanel">
  <section class="accessForm"><h2>Organisation sign-in</h2><p>Use the private key issued to you by your organisation.</p>
  <form id="login" class="stack"><label for="accessKey">Access key</label><span class="secret"><input id="accessKey" type="password" name="key" required maxlength="120" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" placeholder="Enter your access key"><button type="button" data-act="reveal" aria-label="Show private key">Show</button></span><button>Open workspace</button><div role="alert" class="error"></div></form>
- </section><section class="join"><a href="#facilities">Hospital or health centre? Join here →</a><h3>New to Outreach?</h3><div id="availability" role="status">Checking availability…</div></section>
+ <p>${button("track","Check application status")}</p></section><section class="join"><a href="#facilities">Hospital or health centre? Join here →</a><h3>New to Outreach?</h3><div id="availability" role="status">Checking availability…</div></section>
  ${location.hostname==='mindcheck-outreach.speakout-platform-api.workers.dev'?'<div class="owner">'+button('google','Administrator sign-in','ghost')+'</div>':''}
  </div></div>
  <footer class="bar"><small>Keep your access key private.</small><a href="mailto:speaaakout@gmail.com?subject=Outreach%20partnership">Contact SpeakOut ↗</a></footer></main>`
@@ -127,10 +129,12 @@ async function participant(id){
  <section><a class="btn light" href="${home}">Explore MindCheck ↗</a></section></div>
  <section class="card"><h2>Take a moment</h2><p>Notice three things you can see and two sounds you can hear. Pause whenever you want.</p><p>For screening tools, follow the age check in MindCheck and open the Assessment Centre. External forms have separate privacy terms.</p></section>
  ${e.clinical?`<section class="card"><h2>Request a callback</h2><p>This optional service is separate from screening. No urgent response is guaranteed.</p>${button('refer','Review callback consent')}${button('withdraw','Withdraw a request')}</section>`:''}
- <section class="card"><h2>Referral and follow-up</h2><p>Nagari Hospital, Keffi · 24/7</p><div class="row"><a class="btn" href="tel:+2349033126900">Call +234 903 312 6900</a><a href="${home}care/">Plan a follow-up</a></div></section><section class="help">For immediate danger, seek local emergency assistance or go to the nearest emergency department. <a href="${home}suicide-support.html">Urgent support</a></section><section><a href="${home}privacy.html">MindCheck privacy</a></section></main>`
+ <section class="card"><h2>Referral and follow-up</h2><p>Nagari Hospital, Keffi · Direct enquiries 24/7. Formal referral agreement pending.</p><div class="row"><a class="btn" href="tel:+2349033126900">Call +234 903 312 6900</a><a href="${home}care/">Plan a follow-up</a></div></section><section class="help">For immediate danger, seek local emergency assistance or go to the nearest emergency department. <a href="${home}suicide-support.html">Urgent support</a></section><section><a href="${home}privacy.html">MindCheck privacy</a></section></main>`
 }
 async function action(act,id){
  switch(act){
+ case 'track':
+  modal('Track your application',form('track','<p>Use the private key issued when you applied. Tracking is available for 30 days. The public reference alone cannot open a request.</p>'+input('Private application key','key','password','maxlength="48" autocomplete="off"'),'Check status'));break
  case 'apply':modal('Partner application',form('apply',input('Public organisation name','name','text','maxlength="70"')+'<label>Preferred edition<select name="tier"><option>Community</option><option>Professional</option><option>Enterprise</option></select></label><p>Only submit public details. Pending requests expire after 30 days. Keep your private access key and contact SpeakOut with the reference to verify your authority.</p>','Request review'));break
  case 'review':modal('Review application',form('decide','<input name="id" type="hidden" value="'+id+'"><label>Decision<select name="decision"><option>Decline</option><option>Approve</option></select></label><label class="check"><input type="checkbox" name="verified">I verified the organisation, applicant, reference and agreed plan.</label>','Record decision'));break
  case 'issue':modal('Issue access',form('issue','<input name="id" type="hidden" value="'+id+'">'+input('Staff reference','label','text','maxlength="50"')+'<label>Access<select name="role"><option>analyst</option><option>manager</option><option>clinician</option></select></label><p>Keys expire after 30 days. Clinical access remains subject to separate approval.</p>','Generate staff key'));break
@@ -181,6 +185,7 @@ async function action(act,id){
  case 'withdraw':modal('Withdraw consent',form('withdraw',input('Withdrawal code','receipt'),'Remove my request'));break
  }
 }
+const applicationKeys=new WeakMap()
 async function submit(f){
  const values=Object.fromEntries(new FormData(f))
  switch(f.getAttribute('id')){
@@ -192,11 +197,26 @@ async function submit(f){
  const issued=await api(f.getAttribute('id'),values)
  if(f.querySelector("[name=kind]"))f.reset()
  const access=issued.code||issued.access
- modal('Keep this key private','<p>Copy this private key to a password manager now. It is shown once.</p><strong>'+esc(access)+'</strong>'+(issued.code?'<p>Send only the following public reference to SpeakOut for verification. Your key works after approval.</p><b>'+esc(issued.reference)+'</b><p><a href="mailto:speaaakout@gmail.com?subject=Outreach%20verification%20'+esc(issued.reference)+'">Request verification</a></p>':'<p>Deliver securely to the verified staff member only.</p>'))
+ modal('Keep this key private','<p>Copy this private key to a password manager now. It is shown once.</p><strong>'+esc(access)+'</strong>'+(issued.code?'<p>Send only the following public reference to SpeakOut for verification. Use Check application status with your private key for 30 days. It grants workspace access after approval.</p><b>'+esc(issued.reference)+'</b><p><a href="mailto:speaaakout@gmail.com?subject=Outreach%20verification%20'+esc(issued.reference)+'">Request verification</a></p>':'<p>Deliver securely to the verified staff member only.</p>'))
  if(issued.access)await refresh()
  return}
  case 'decide':await api('decide',{...values,verified:values.verified==='on'});break
  case 'access':await api(values.operation,{id:values.id,block:values.flag==='true'});break
+ case 'track':{
+  const key=values.key.trim()
+  f.reset()
+  const a=await api('application-status',{},key)
+  if(!dialog.open||!f.isConnected)return
+  const copy={Approved:'Your organisation can sign in using the original key. Outreach access does not authorise patient transfers.',Pending:'Send only the public reference from your official address to SpeakOut. You can withdraw before review.',Declined:'Contact SpeakOut with your public reference if you wish to discuss the decision.'}
+  modal('Application status',`<h3>${esc(a.stage)}</h3><p>Reference · ${esc(a.reference)}</p><p>${esc(copy[a.stage])}</p><p>Tracking ends ${esc(new Date(a.until).toLocaleString('en-GB'))}.</p><a href="mailto:speaaakout@gmail.com?subject=Outreach%20reference%20${esc(a.reference)}">Contact SpeakOut</a>`+(a.stage==='Pending'?form('cancel-application','<label class="check"><input type="checkbox" required name="confirm">Remove this application and its facility details permanently.</label>','Withdraw application'):''))
+  if(a.stage==='Pending')applicationKeys.set($('#cancel-application'),key)
+  return}
+ case 'cancel-application':{
+  const key=applicationKeys.get(f)
+  if(!key||values.confirm!=='on')return
+  await api('cancel-application',{confirm:true},key)
+  if(dialog.open&&f.isConnected)modal('Application withdrawn','<p>The pending application and facility details have been removed.</p>')
+  return}
  case 'login':token=values.key.trim();f.reset();await refresh();return
  case 'visit':{
  if(live){const k='mc-checkin-'+eventInfo.id,nonce=sessionStorage.getItem(k)||crypto.randomUUID();sessionStorage.setItem(k,nonce);await api('visit',{event:eventInfo.id,nonce,adult:true,consent:true})}
@@ -273,7 +293,7 @@ function training(){
  return `<section class="card"><h2>Clinical team education</h2><p>Choose a discussion topic for a staff meeting. AI selects an opening question from a fixed list. No patient details are collected or sent. This tool does not provide medical advice.</p>
  <div class="row">${[['consent','Consent'],['privacy','Privacy'],['handover','Handover'],['followup','Follow-up']].map(([k,v])=>button('education',v,'light',k)).join('')}</div></section>
  <section id="lesson" class="card" tabindex="-1" aria-live="polite">Select a topic to begin.</section>
- <section class="card"><h2>Phone referral</h2><p>Nagari Hospital, Keffi · 24/7</p><div class="row"><a href="tel:+2349033126900">Call +234 903 312 6900</a><a href="${home}clinician-referral-preparation.html">Clinician checklist</a></div></section>`
+ <section class="card"><h2>Phone referral</h2><p>Nagari Hospital, Keffi · Direct enquiries 24/7. Formal referral agreement pending.</p><div class="row"><a href="tel:+2349033126900">Call +234 903 312 6900</a><a href="${home}clinician-referral-preparation.html">Clinician checklist</a></div></section>`
 }
 
 function clinicalHome(){
@@ -298,7 +318,7 @@ function facilityPage(){
  const select=(label,key,options)=>'<label>'+label+'<select required name="'+key+'"><option value="">Choose one</option>'+options.map(v=>'<option>'+v+'</option>').join('')+'</select></label>'
  root.innerHTML=`<main class="narrow"><header class="bar">${brand}<a href="#">Staff sign-in</a></header>
  <section class="hero"><p class="eyebrow">SpeakOut · Health facility network</p><h1>Join as a health facility</h1><p>Bring an outreach to your community or start a referral partnership with SpeakOut.</p></section>
- <section class="card"><h2>Facility details</h2><p>For authorised representatives only. Use public office details. Leave out patient and personal information.</p>
+ <p>${button("track","Check application status")}</p><section class="card"><h2>Facility details</h2><p>For authorised representatives only. Use public office details. Leave out patient and personal information.</p>
  ${form('apply',input('Official facility name','name','text','maxlength="70"')+
  select('Facility type','kind',['Primary health centre','Federal Medical Centre','General hospital','Teaching hospital','Private hospital','Specialist hospital','Other health facility'])+
  input('State or FCT','region','text','maxlength="45"')+input('Local government area or area council','lga','text','maxlength="60"')+
