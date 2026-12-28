@@ -43,7 +43,7 @@ export class OutreachRegistry extends DurableObject{
  async fetch(request){
   const path=new URL(request.url).pathname.slice(14)
   if(path==='education-status'){
-   const health=await this.training('consent')
+   const health=await this.training('readiness')
    return result({mode:'staff-education',assisted:health.assisted})
   }
   if(path==='status')return result({service:'MindCheck Outreach',applications:true,auth:'SpeakOut Google',clinical:false})
