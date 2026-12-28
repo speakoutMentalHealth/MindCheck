@@ -1,0 +1,5 @@
+.mc-home-compact #homeSection .mc-home-tool{border-color:#17645729;box-shadow:0 3px 10px #07392c0d}
+.mc-home-compact #homeSection .mc-dashboard-hero{box-shadow:0 7px 22px #063d3221}
+.mc-home-compact #homeSection :is(a,button):focus-visible{outline:3px solid #c98322;outline-offset:2px}
+@media(hover:hover){.mc-home-compact #homeSection .mc-home-tool:hover{border-color:#197364;box-shadow:0 4px 12px #07392c21}}
+@media(prefers-reduced-motion:reduce){.mc-home-compact #homeSection .mc-home-tool{transition:none!important}}

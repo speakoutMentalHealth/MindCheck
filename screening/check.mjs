@@ -32,7 +32,7 @@ function select(k){
   const v=values(),missing=v.indexOf(undefined)
   if(missing>=0){$('#progress').textContent='Please complete item '+(missing+1)+' or clear your answers.';const f=screen.querySelectorAll('fieldset')[missing];f.querySelector('input').focus();f.scrollIntoView({block:'center'});return}
   const result=score(k,v.map(Number)),out=$('#result')
-  out.innerHTML=`<h2>${r.name} · ${result.total} / ${r.count*r.max}${result.percent===null?'':' · '+result.percent+'%'}</h2><p>${result.label}</p><p>This is a screening result. A professional can help you interpret it in context.</p><a href="../suicide-support.html">Support and safety resources</a>`
+  out.innerHTML=`<h2>${r.name} · ${result.total} / ${r.count*r.max}${result.percent===null?'':' · '+result.percent+'%'}</h2><p>${result.label}</p><p>This is a screening result. A professional can help you interpret it in context.</p><p><a href="../care/">Call Nagari Hospital or plan a follow-up</a></p><a href="../suicide-support.html">Support and safety resources</a>`
   out.hidden=false;const target=result.attention?support:out;target.focus();target.scrollIntoView({block:'center'})
  }
  screen.querySelector('h2').focus();screen.scrollIntoView({block:'start'})

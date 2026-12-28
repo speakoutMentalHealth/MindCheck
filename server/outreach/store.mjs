@@ -112,6 +112,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
   const org=one('SELECT * FROM orgs WHERE id=?',staff.org),role=staff.role
   if(!key)org.clinical=0
   const audit=(id)=>run('INSERT INTO audit VALUES(?,?,?,?)',staff.id,path,id,Date.now())
+  if(path==='education'){check(role==='clinician',403);return {allowed:true}}
   if(path==='dashboard'){
    const events=all('SELECT e.*, (SELECT count(*) FROM visits WHERE event=e.id)+coalesce((SELECT n FROM counts WHERE event=e.id),0) visits FROM events e WHERE org=? ORDER BY day DESC',org.id)
    const cases=role==='clinician'&&org.clinical?all('SELECT c.id,c.event,c.state,c.due,c.created FROM cases c JOIN events e ON c.event=e.id WHERE e.org=? ORDER BY c.created DESC',org.id):[]
