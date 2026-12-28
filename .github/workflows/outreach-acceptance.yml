@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test server/outreach/test.mjs server/outreach/scoring.test.mjs
+      - run: node --test server/outreach/test.mjs server/outreach/scoring.test.mjs server/outreach/reminders.test.mjs
       - name: Verify Firebase administrator restrictions
         run: |
           npm install --prefix server/outreach --ignore-scripts --no-save --no-audit jose@6.1.3
