@@ -51,7 +51,7 @@ function signIn(){
  <div class="accessPanel">
  <section class="accessForm"><h2>Organisation sign-in</h2><p>Use the private key issued to you by your organisation.</p>
  <form id="login" class="stack"><label for="accessKey">Access key</label><span class="secret"><input id="accessKey" type="password" name="key" required maxlength="120" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="none" placeholder="Enter your access key"><button type="button" data-act="reveal" aria-label="Show private key">Show</button></span><button>Open workspace</button><div role="alert" class="error"></div></form>
- </section><section class="join"><h3>New to Outreach?</h3><div id="availability" role="status">Checking availability…</div></section>
+ </section><section class="join"><a href="#facilities">Hospital or health centre? Join here →</a><h3>New to Outreach?</h3><div id="availability" role="status">Checking availability…</div></section>
  ${location.hostname==='mindcheck-outreach.speakout-platform-api.workers.dev'?'<div class="owner">'+button('google','Administrator sign-in','ghost')+'</div>':''}
  </div></div>
  <footer class="bar"><small>Keep your access key private.</small><a href="mailto:speaaakout@gmail.com?subject=Outreach%20partnership">Contact SpeakOut ↗</a></footer></main>`
@@ -190,6 +190,7 @@ async function submit(f){
   return}
  case 'apply':case 'issue':{
  const issued=await api(f.getAttribute('id'),values)
+ if(f.querySelector("[name=kind]"))f.reset()
  const access=issued.code||issued.access
  modal('Keep this key private','<p>Copy this private key to a password manager now. It is shown once.</p><strong>'+esc(access)+'</strong>'+(issued.code?'<p>Send only the following public reference to SpeakOut for verification. Your key works after approval.</p><b>'+esc(issued.reference)+'</b><p><a href="mailto:speaaakout@gmail.com?subject=Outreach%20verification%20'+esc(issued.reference)+'">Request verification</a></p>':'<p>Deliver securely to the verified staff member only.</p>'))
  if(issued.access)await refresh()
@@ -234,10 +235,11 @@ function start(){
  token='';data=null;authPopup=null;const raw=new URLSearchParams(location.hash.slice(1)).get('event')
  const id=/^[A-Za-z0-9_-]{24}$/.test(raw||'')?raw:''
  if(!live){
-  const dest='https://mindcheck-outreach.speakout-platform-api.workers.dev/outreach/'+(id?'#event='+id:'')
+  const dest='https://mindcheck-outreach.speakout-platform-api.workers.dev/outreach/'+(id?'#event='+id:location.hash==='#facilities'?'#facilities':'')
   if(location.hostname==='mindcheck-outreach.speakout-platform-api.workers.dev'){root.textContent='The service is unavailable. Please reload.';return}
   location.replace(dest);return
  }
+ if(location.hash==='#facilities'){facilityPage();return}
  if(raw&&raw!=='demo'&&!id){root.innerHTML='<main class="narrow"><h1>Invitation expired</h1><p>Ask the organiser for a current invitation.</p><a href="'+home+'">Open MindCheck</a></main>';return}
  if(id){root.innerHTML='<main>Opening event…</main>';participant(id).catch(()=>root.innerHTML='<main><h1>Event unavailable</h1><p>Check your connection or ask the organiser for an open invitation.</p><a href="'+home+'">Open MindCheck</a></main>')}
  else logout()
@@ -254,9 +256,10 @@ function adminHome(){
  const pending=data.applications.filter(a=>a.stage==='Pending')
  const activeOrgs=data.applications.filter(a=>a.stage==='Approved')
  return `<div class="hero">${illustration}<p class="eyebrow">SpeakOut · Super Admin</p><h2>Partnerships</h2><p>${pending.length} awaiting review · ${activeOrgs.length} approved</p></div>
+ <div class="card"><h2>Health facility network</h2><p>${pending.filter(a=>a.kind).length} awaiting review · ${activeOrgs.filter(a=>a.kind&&!a.suspended).length} active in Outreach</p><a href="#facilities" target="_blank" rel="noopener">Open facility application ↗</a><p>Share the application link with the facility director. Verify the public office independently. Access approval does not authorise patient transfers.</p></div>
  <div class="card"><h2>Review requests</h2><p>Verify the organisation and the applicant’s authority independently. Match the reference before granting access.</p>
- ${pending.map(a=>`<div class="item"><b>${esc(a.name)}</b><p>${esc(a.tier)} · ${esc(a.id.slice(0,12))}</p>${button('review','Review','light',a.id)}</div>`).join('')||'No pending requests.'}</div>
- <section class="card"><h2>Approved partners</h2>${activeOrgs.map(a=>`<div class="item"><b>${esc(a.name)} · ${esc(a.tier)}</b>
+ ${pending.map(a=>`<div class="item"><b>${esc(a.name)}</b><p>${esc(a.tier)} · ${esc(a.id.slice(0,12))}</p>${facilityDetails(a)}${button('review','Review','light',a.id)}</div>`).join('')||'No pending requests.'}</div>
+ <section class="card"><h2>Approved partners</h2>${activeOrgs.map(a=>`<div class="item"><b>${esc(a.name)} · ${esc(a.tier)}</b>${facilityDetails(a)}
  <div class="row">${button('issue','Issue staff key','light',a.org)}${button('suspend',a.suspended?'Restore access':'Suspend access','ghost',a.org)}</div>
  ${data.members.filter(m=>m.org===a.org).map(m=>`<div class="bar item"><span>${esc(m.label)} · ${esc(m.role)}<br><small>Expires ${new Date(m.expires).toLocaleDateString()}</small></span>${button('revoke','Revoke','ghost',m.id)}</div>`).join('')}</div>`).join('')||'No partners yet.'}</section>
  <section class="card"><h2>Recent operations</h2>${data.activity.map(a=>`<div class="bar item">${esc(a.action)} <small>${new Date(a.at).toLocaleString()}</small></div>`).join('')||'No activity.'}</section>`
@@ -285,4 +288,21 @@ function programme(){
  const visits=open.reduce((n,e)=>n+e.visits,0)
  return `<section class="card"><div class="bar"><h2>Open programmes</h2>${button('nav','All events','ghost','Events')}</div>
  ${open.length?'<p>'+visits+' check-ins across open events · combined target '+target+'</p>'+open.map(e=>'<div class="bar item"><div><b>'+esc(e.title)+'</b><br><small>'+esc(e.venue)+' · '+Math.max(0,e.target-e.visits)+' remaining to target</small></div>'+button('report','Event report','light',e.id)+'</div>').join(''):'<p>No events are accepting check-ins.</p>'}</section>`
+}
+
+function facilityDetails(a){
+ if(!a.kind)return ''
+ return '<p>'+[a.kind,a.lga,a.region].map(esc).join(' · ')+'</p><p>Office · '+esc(a.office)+'<br>Interest · '+esc(a.interest)+'</p>'
+}
+function facilityPage(){
+ const select=(label,key,options)=>'<label>'+label+'<select required name="'+key+'"><option value="">Choose one</option>'+options.map(v=>'<option>'+v+'</option>').join('')+'</select></label>'
+ root.innerHTML=`<main class="narrow"><header class="bar">${brand}<a href="#">Staff sign-in</a></header>
+ <section class="hero"><p class="eyebrow">SpeakOut · Health facility network</p><h1>Join as a health facility</h1><p>Bring an outreach to your community or start a referral partnership with SpeakOut.</p></section>
+ <section class="card"><h2>Facility details</h2><p>For authorised representatives only. Use public office details. Leave out patient and personal information.</p>
+ ${form('apply',input('Official facility name','name','text','maxlength="70"')+
+ select('Facility type','kind',['Primary health centre','Federal Medical Centre','General hospital','Teaching hospital','Private hospital','Specialist hospital','Other health facility'])+
+ input('State or FCT','region','text','maxlength="45"')+input('Local government area or area council','lga','text','maxlength="60"')+
+ input('Public office email','office','email','maxlength="120"')+select('Partnership interest','interest',['Community outreach','Referral partnership','Both'])+
+ '<label>Preferred edition<select name="tier"><option>Community</option><option>Professional</option><option>Enterprise</option></select></label><small>Professional and Enterprise require a quote and manual approval. No payment is taken here.</small><label class="check"><input type="checkbox" required>I am authorised to apply and agree to SpeakOut contacting this office for verification.</label><p>Pending applications expire after 30 days. Approved details remain in the partner register. For corrections or withdrawal contact <a href="mailto:speaaakout@gmail.com">SpeakOut</a>.</p>','Submit facility application')}
+ </section><section class="card"><h2>What happens next?</h2><ol><li>Store the private access key securely. Send only the public reference to SpeakOut.</li><li>We verify the facility and representative before approving Outreach access.</li><li>Referrals require a separate clinical agreement. Do not send patient details through this form.</li></ol></section></main>`
 }
