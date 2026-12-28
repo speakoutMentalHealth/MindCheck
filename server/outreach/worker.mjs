@@ -1,3 +1,4 @@
+import {approvedIdentity} from './identity.mjs'
 import {DurableObject} from 'cloudflare:workers'
 import {createStore} from './store.mjs'
 import {createHash} from 'node:crypto'
@@ -14,8 +15,7 @@ export class OutreachRegistry extends DurableObject{
    all:(...args)=>sql.exec(s,...args).toArray(),
    run:(...args)=>({changes:sql.exec(s,...args).rowsWritten})
   })}
-  this.admin=env.OUTREACH_ADMIN_DIGEST||''
-  this.store=createStore(db,null,'https://mindcheck-outreach.speakout-platform-api.workers.dev',this.admin)
+  this.store=createStore(db,null,'https://mindcheck-outreach.speakout-platform-api.workers.dev','',true)
   sql.exec('CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,n INTEGER,untilTime INTEGER)')
  }
  async alarm(){
@@ -24,7 +24,7 @@ export class OutreachRegistry extends DurableObject{
  }
  async fetch(request){
   const path=new URL(request.url).pathname.slice(14)
-  if(path==='status')return result({service:'MindCheck Outreach',applications:/^[a-f0-9]{64}$/.test(this.admin),clinical:false})
+  if(path==='status')return result({service:'MindCheck Outreach',applications:true,auth:'SpeakOut Google',clinical:false})
   const now=Date.now(),interval=path==='apply'?3600000:60000
   const bucket=digest(request.headers.get('cf-connecting-ip')+'|'+Math.floor(now/interval)+'|'+(path==='apply'?'signup':'api'))
   if(!await this.ctx.storage.getAlarm())await this.ctx.storage.setAlarm(now+3600000)
@@ -34,7 +34,9 @@ export class OutreachRegistry extends DurableObject{
    const data=await request.json()
    if(!data||typeof data!=='object'||Array.isArray(data))return unavailable(400)
    const token=(request.headers.get('authorization')||'').replace(/^Bearer /,'')
-   const value=this.ctx.storage.transactionSync(()=>this.store.route(path,data,token))
+   const owner=token.includes('.')&&await approvedIdentity(token)
+   if(token.includes('.')&&!owner)return unavailable(401)
+   const value=this.ctx.storage.transactionSync(()=>this.store.route(path,data,owner?'':token,owner))
    return result(value)
   }catch(e){return unavailable(e.status||500)}
  }

@@ -71,3 +71,18 @@ test('Application review, roles, aggregate preservation, suspensions and revocat
  r('revoke',{id:hash(access)},key);assert.throws(()=>r('dashboard',{},access))
  db.close()
 })
+import {createStore} from './store.mjs'
+import {DatabaseSync} from 'node:sqlite'
+test('Hosted approvals ignore request-supplied administrator flags and local service keys',()=>{
+ const db=new DatabaseSync(':memory:')
+ const r=createStore(db,null,'https://example.test','',true).route
+ const {code}=r('apply',{name:'Trial NGO',tier:'Professional'},'')
+ const id=createHash('sha256').update(code).digest('hex')
+ const d={id,verified:true,decision:'Approve',admin:true,verifiedOwner:true}
+ assert.throws(()=>r('decide',d,code))
+ assert.throws(()=>r('dashboard',d,code))
+ r('decide',d,'',true)
+ assert.equal(r('dashboard',{},code).role,'manager')
+ assert.throws(()=>r('issue',d,code))
+ db.close()
+})
