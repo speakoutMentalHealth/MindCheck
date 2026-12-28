@@ -1,10 +1,11 @@
 // Run with Playwright and Chromium installed on a test machine. No real network or data.
 import {chromium} from 'playwright'
 import {service} from './service.mjs'
-import {randomBytes} from 'node:crypto'
+import {randomBytes,createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const origin='http://127.0.0.1:8920',base=origin+'/outreach/'
-const api=service(':memory:',randomBytes(32),origin)
+const admin=randomBytes(32).toString('hex')
+const api=service(':memory:',randomBytes(32),origin,createHash('sha256').update(admin).digest('hex'))
 const org=api.addOrg('Test NGO'),owner=api.grant(org,'manager'),clinician=api.grant(org,'clinician')
 api.db.exec('UPDATE orgs SET clinical=1')
 await new Promise(resolve=>api.server.listen(8920,'127.0.0.1',resolve))
@@ -14,6 +15,22 @@ try{
  await p.route('**/*',route=>route.request().url().startsWith(base)?route.continue():route.abort())
  const click=name=>p.getByRole('button',{name,exact:true}).first().click()
  const login=async key=>{await p.goto(base);await p.getByLabel('Access key').fill(key);await click('Open workspace')}
+ await p.goto(base)
+ await click('Apply for access')
+ await p.getByLabel('Public organisation name').fill('Fictional partner')
+ await click('Request review')
+ const privateKey=await p.locator('dialog strong').innerText()
+ await click('Close')
+ await login(admin)
+ await click('Review')
+ await p.getByLabel('Decision').selectOption('Approve')
+ await p.locator('dialog input[type=checkbox]').check()
+ await click('Record decision')
+ await p.getByText('Issue staff key').waitFor()
+ await click('Sign out')
+ await login(privateKey)
+ await p.getByText('Fictional partner',{exact:true}).waitFor()
+ await click('Sign out')
  await login(owner)
  await click('＋ New event')
  for(const [name,value] of Object.entries({title:'Fictional day',day:'2027-03-12',target:'80',venue:'Example hall'}))await p.locator('[name='+name+']').fill(value)

@@ -31,10 +31,17 @@ async function api(path,body={}){
  if(token)headers.Authorization='Bearer '+token
  const r=await fetch('/outreach/api/'+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
  if(r.status===401){logout();throw Error('Access expired. Sign in again.')}
+ if(r.status===503)throw Error('Registration awaits administrator activation. Please contact SpeakOut.')
  if(!r.ok)throw Error(r.status===404?'This event is closed or unavailable.':'Could not complete this request. Check access and try again.')
  return r.json()
 }
-function signIn(){root.innerHTML=`<main id="main" class="narrow stack">${brand}<section class="card"><h1>Organisation sign-in</h1><p>Use your individual access key issued by the programme administrator.</p><form id="login" class="stack"><label>Access key<input type="password" name="key" required autocomplete="off"></label><button>Open workspace</button><div role="alert" class="error"></div></form></section><a href="${home}">Return to MindCheck</a></main>`}
+function signIn(){root.innerHTML=`<main id="main" class="narrow stack">${brand}<section class="card"><h1>Organisation sign-in</h1><p>Use your individual access key issued by the programme administrator.</p><form id="login" class="stack"><label>Access key<input type="password" name="key" required autocomplete="off"></label><button>Open workspace</button><div role="alert" class="error"></div></form></section><section class="card"><h2>New partner?</h2><div id="availability" role="status">Checking availability…</div> <a href="mailto:speaaakout@gmail.com?subject=Outreach%20partnership">Contact SpeakOut</a></section><a href="${home}">Return to MindCheck</a></main>`
+ const slot=$('#availability')
+ api('status').then(state=>{
+ if(!slot.isConnected)return
+ slot.innerHTML=state.applications?'<p>Use public organisation details only. Professional and Enterprise terms are agreed separately.</p>'+button('apply','Apply for access','light'):'<p>Online applications are awaiting administrator activation. For a partnership enquiry, contact SpeakOut without including personal health information.</p><p><a href="'+home+'outreach/">Explore the fictional workspace ↗</a></p>'
+ }).catch(()=>{slot.textContent='Unable to confirm availability. Contact SpeakOut for assistance.'})
+}
 function logout(){token='';data=null;view='Overview';chosen='';dialog.close();signIn()}
 async function refresh(){if(live){const current=token;const fresh=await api('dashboard');if(current!==token)return;data=fresh}render()}
 const status=e=>`<span class="pill ${e.open?'':'amber'}">${e.open?'Open':'Closed'}</span>`
@@ -56,7 +63,7 @@ function referrals(){
 function report(){
  const rows=chosen?[eventBy(chosen)].filter(Boolean):data.events
  return `<section class="card">${logo(data.org)}<p class="eyebrow">MindCheck Outreach · ${live?'Participation report':'Illustrative report · fictional data'}</p><h2>${esc(data.org.name)}</h2><p>Prepared ${fmt(today())}</p><label class="noprint">Event<select id="scope"><option value="">All events</option>${data.events.map(e=>`<option ${chosen===e.id?'selected':''} value="${esc(e.id)}">${esc(e.title)}</option>`).join('')}</select></label>
- ${rows.map(e=>`<div class="item"><b>${esc(e.title)}</b><small>${fmt(e.day)} · ${esc(e.venue)}</small><p>${e.visits} check-ins · ${Math.round(100*e.visits/e.target)}% of target (${e.target})</p></div>`).join('')}
+ ${rows.map(e=>`<div class="item"><b>${esc(e.title)}</b><small>${fmt(e.day)} · ${esc(e.venue)}</small><p>${e.visits} check-ins · ${Math.round(100*e.visits/e.target)}% of target (${e.target})</p>${insight(e)}</div>`).join('')}
  <p class="sub">Check-ins count participating browser sessions. They cannot establish unique attendance, screening completion or clinical outcomes.</p><div class="row">${button('print','Print / Save PDF','')}${button('csv','Download CSV')}</div></section>`
 }
 function org(){
@@ -65,11 +72,11 @@ function org(){
 }
 function render(){
  if(!data)return
- const pages={Overview:overview,Events:()=>'<section class="card"><h2>Events</h2>'+list()+'</section>',...(clinical()?{Referrals:referrals}:{}),Reports:report,Organisation:org}
+ const pages=data.role==='administrator'?{Overview:adminHome}:{Overview:overview,Events:()=>'<section class="card"><h2>Events</h2>'+list()+'</section>',...(clinical()?{Referrals:referrals}:{}),Reports:report,Organisation:org}
  if(!pages[view])view='Overview'
  root.innerHTML=`<div class="layout"><aside>${brand}<nav aria-label="Organisation">${Object.keys(pages).map(k=>`<button data-act="nav" data-id="${k}" ${view===k?'aria-current="page"':''}>${icon(k)}${k}</button>`).join('')}</nav><div class="sidebarBottom">${button('guide','Offline field guide','light')}<a href="${home}">← Back to MindCheck</a></div></aside>
  <main id="main" tabindex="-1"><div class="bar top"><div class="row">${logo(data.org)}<b>${esc(data.org.name)}</b></div><div class="row"><span class="pill amber">${live?esc(data.role):'Preview · fictional data'}</span>${live?button('logout','Sign out'):button('reset','Reset preview')}</div></div>
- <div class="bar"><h1>${view==='Overview'?'Outreach overview':view}</h1>${manager()&&['Events','Overview'].includes(view)?button('new','＋ New event',''):''}</div>
+ ${!live?'<div class="bar item"><span>Already an approved partner?</span><a class="btn" href="https://mindcheck-outreach.speakout-platform-api.workers.dev/outreach/">Organisation sign-in ↗</a></div>':''}<div class="bar"><h1>${view==='Overview'?'Outreach overview':view}</h1>${manager()&&['Events','Overview'].includes(view)?button('new','＋ New event',''):''}</div>
  ${pages[view]()}<section class="bar"><small>${live?'Updated '+new Date().toLocaleTimeString()+' · Auto-refresh every 30 seconds':'Demo changes last until this page reloads. Use fictional details only.'}</small><a href="${home}">MindCheck ↗</a></section><div class="error" role="alert"></div></main></div>`
 }
 const input=(label,name,type='text',extra='')=>`<label>${label}<input required type="${type}" name="${name}" ${extra}></label>`
@@ -102,6 +109,12 @@ async function participant(id){
 }
 async function action(act,id){
  switch(act){
+ case 'apply':modal('Partner application',form('apply',input('Public organisation name','name','text','maxlength="70"')+'<label>Preferred edition<select name="tier"><option>Community</option><option>Professional</option><option>Enterprise</option></select></label><p>Only submit public details. Pending requests expire after 30 days. Keep your private access key and contact SpeakOut with the reference to verify your authority.</p>','Request review'));break
+ case 'review':modal('Review application',form('decide','<input name="id" type="hidden" value="'+id+'"><label>Decision<select name="decision"><option>Decline</option><option>Approve</option></select></label><label class="check"><input type="checkbox" name="verified">I verified the organisation, applicant, reference and agreed plan.</label>','Record decision'));break
+ case 'issue':modal('Issue access',form('issue','<input name="id" type="hidden" value="'+id+'">'+input('Staff reference','label','text','maxlength="50"')+'<label>Access<select name="role"><option>analyst</option><option>manager</option><option>clinician</option></select></label><p>Keys expire after 30 days. Clinical access remains subject to separate approval.</p>','Generate staff key'));break
+ case 'suspend':case 'revoke':{
+ const block=act==='suspend'&&!data.applications.find(a=>a.org===id).suspended
+ modal('Confirm access change',form('access','<input type="hidden" name="operation" value="'+act+'"><input type="hidden" name="id" value="'+id+'"><input type="hidden" name="flag" value="'+block+'"><p>'+(act==='revoke'?'Revoke this individual key immediately?':block?'Suspend staff access and event links?':'Restore staff access and event links?')+'</p>','Confirm'));break}
  case 'nav':view=id;chosen='';render();$('#main').focus();break
  case 'close':dialog.close();break
  case 'logout':logout();break
@@ -129,6 +142,14 @@ async function action(act,id){
 async function submit(f){
  const values=Object.fromEntries(new FormData(f))
  switch(f.getAttribute('id')){
+ case 'apply':case 'issue':{
+ const issued=await api(f.getAttribute('id'),values)
+ const access=issued.code||issued.access
+ modal('Keep this key private','<p>Copy this private key to a password manager now. It is shown once.</p><strong>'+esc(access)+'</strong>'+(issued.code?'<p>Send only the following public reference to SpeakOut for verification. Your key works after approval.</p><b>'+esc(issued.reference)+'</b><p><a href="mailto:speaaakout@gmail.com?subject=Outreach%20verification%20'+esc(issued.reference)+'">Request verification</a></p>':'<p>Deliver securely to the verified staff member only.</p>'))
+ if(issued.access)await refresh()
+ return}
+ case 'decide':await api('decide',{...values,verified:values.verified==='on'});break
+ case 'access':await api(values.operation,{id:values.id,block:values.flag==='true'});break
  case 'login':token=values.key.trim();f.reset();await refresh();return
  case 'visit':{
  if(live){const k='mc-checkin-'+eventInfo.id,nonce=sessionStorage.getItem(k)||crypto.randomUUID();sessionStorage.setItem(k,nonce);await api('visit',{event:eventInfo.id,nonce,adult:true,consent:true})}
@@ -168,3 +189,19 @@ let active=Date.now()
 for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>active=Date.now())
 if(live)setInterval(()=>{if(!token)return;if(Date.now()-active>900000)return logout();if(!document.hidden&&!dialog.open&&!busy&&!['SELECT','INPUT'].includes(document.activeElement?.tagName))perform(refresh)},30000)
 start()
+
+function adminHome(){
+ const pending=data.applications.filter(a=>a.stage==='Pending')
+ const activeOrgs=data.applications.filter(a=>a.stage==='Approved')
+ return `<div class="hero">${illustration}<p class="eyebrow">SpeakOut · Super Admin</p><h2>Partnerships</h2><p>${pending.length} awaiting review · ${activeOrgs.length} approved</p></div>
+ <div class="card"><h2>Review requests</h2><p>Verify the organisation and the applicant’s authority independently. Match the reference before granting access.</p>
+ ${pending.map(a=>`<div class="item"><b>${esc(a.name)}</b><p>${esc(a.tier)} · ${esc(a.id.slice(0,12))}</p>${button('review','Review','light',a.id)}</div>`).join('')||'No pending requests.'}</div>
+ <section class="card"><h2>Approved partners</h2>${activeOrgs.map(a=>`<div class="item"><b>${esc(a.name)} · ${esc(a.tier)}</b>
+ <div class="row">${button('issue','Issue staff key','light',a.org)}${button('suspend',a.suspended?'Restore access':'Suspend access','ghost',a.org)}</div>
+ ${data.members.filter(m=>m.org===a.org).map(m=>`<div class="bar item"><span>${esc(m.label)} · ${esc(m.role)}<br><small>Expires ${new Date(m.expires).toLocaleDateString()}</small></span>${button('revoke','Revoke','ghost',m.id)}</div>`).join('')}</div>`).join('')||'No partners yet.'}</section>
+ <section class="card"><h2>Recent operations</h2>${data.activity.map(a=>`<div class="bar item">${esc(a.action)} <small>${new Date(a.at).toLocaleString()}</small></div>`).join('')||'No activity.'}</section>`
+}
+function insight(e){
+ const more=e.outcomes?'<p>Recent callback requests · '+e.outcomes.requests+'</p>'+['closed','referrals','followups'].filter(k=>e.outcomes[k]).map(k=>'<p>'+({closed:'Closed',referrals:'Referred',followups:'Follow-up scheduled'})[k]+' · '+e.outcomes[k]+'</p>').join(''):''
+ return '<p class="sub">'+(e.visits===0?'Check the invitation and plan an assisted check-in option.':e.visits<e.target?'Review access barriers with the field team. '+(e.target-e.visits)+' check-ins below target.':'Target reached. Review staffing and capacity before repeating this session.')+'</p>'+more
+}

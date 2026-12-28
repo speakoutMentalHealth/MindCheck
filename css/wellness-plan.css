@@ -1,0 +1,8 @@
+#mcJourney .mc-plan{background:linear-gradient(140deg,#effaf0,#f8f4e8);border:1px solid #cadacf;border-radius:20px;padding:18px;margin:16px auto;color:#103f34;display:grid;gap:8px;text-align:left;max-width:100%;box-sizing:border-box}
+#mcJourney .mc-plan label{display:flex;align-items:center;gap:10px;font-size:.92rem;min-height:40px;flex-wrap:wrap}
+#mcJourney .mc-plan label:first-child{font-weight:750;font-size:1.06rem}
+#mcJourney .mc-plan select{width:100%;max-width:100%;border:1px solid #aac4b5;font:inherit;font-size:16px;background:white;color:#143f36;border-radius:12px;padding:10px;min-height:46px;box-sizing:border-box}
+#mcJourney .mc-plan input{accent-color:#075845;width:20px;height:20px}
+#mcJourney .mc-plan button{border:0;border-radius:12px;color:#fff;background:#0b503e;min-height:44px;font-weight:600;cursor:pointer}
+#mcJourney .mc-plan p:empty{display:none}
+@media(prefers-reduced-motion:no-preference){#mcJourney .mc-plan button,.mc-home-footer a{transition:box-shadow .18s ease,transform .18s ease}#mcJourney .mc-plan button:hover,.mc-home-footer a:hover{transform:translateY(-1px);box-shadow:0 4px 14px #0b503e16}}
