@@ -4,8 +4,8 @@ const $=s=>document.querySelector(s),screen=$('#screen'),support=$('#support')
 function allowed(){try{return sessionStorage.getItem('mc-age-entry-band')==='adult'&&sessionStorage.getItem('mc-age-entry-adult')==='1'}catch{return false}}
 const choices={who:['At no time','Some of the time','Less than half the time','More than half the time','Most of the time','All of the time'],k6:['All of the time','Most of the time','Some of the time','A little of the time','None of the time'],pss:['Never','Almost never','Sometimes','Fairly often','Very often']}
 const companion={who:{form:'https://cdn.who.int/media/docs/default-source/mental-health/who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf',scoring:'https://www.who.int/publications/m/item/who-ucn-msd-mhe-2024.01'},pss:{form:'https://www.cmu.edu/dietrich/psychology/stress-immunity-disease-lab/scales/html/pss.html',scoring:'https://www.cmu.edu/dietrich/psychology/stress-immunity-disease-lab/scales/html/pssscoring.html'}}
-const links={phq4:'https://pubmed.ncbi.nlm.nih.gov/19996233/',k6:'https://www.hcp.med.harvard.edu/ncs/k6_scales.php'}
-const attribution={phq4:'PHQ-4: Kroenke, Spitzer, Williams & Löwe (2009).',k6:'K6: © Ronald C. Kessler, PhD, 2003. Kessler et al., Psychological Medicine (2002), 32:959–976.'}
+const links={phq4:'https://pubmed.ncbi.nlm.nih.gov/19996233/',k6:'https://rckessler.scholars.harvard.edu/k10-and-k6-scales'}
+const attribution={phq4:'PHQ-4: Kroenke, Spitzer, Williams & Löwe (2009).',k6:'K6: © Ronald C. Kessler, PhD, 2003. Kessler et al., Archives of General Psychiatry (2003), 60:184–189.'}
 let current=''
 function reset(){
  screen.replaceChildren();screen.hidden=true;support.hidden=true;current=''
