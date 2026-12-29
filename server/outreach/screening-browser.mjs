@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 try{
- for(const width of [320,390,1366]){
+ for(const width of [320,390,768,1366]){
   const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'})
   const site='https://local.test'
   const errors=[]
