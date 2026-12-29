@@ -20,3 +20,12 @@ test('Safety depends on PHQ-9 item nine even when total is low',()=>{
  for(const n of [0,1,2,3])assert.equal(score('phq',[0,0,0,0,0,0,0,0,n]).attention,n>0)
  assert.equal(score('pss',[0,0,0,4,4,0,4,4,0,0]).total,0)
 })
+
+test('PHQ-4 validates both subscores and four published total ranges',()=>{
+ for(let a=0;a<4;a++)for(let b=0;b<4;b++)for(let c=0;c<4;c++)for(let d=0;d<4;d++){
+  const r=score('phq4',[a,b,c,d]);assert.deepEqual(r.subscales,{anxiety:a+b,depression:c+d});assert.equal(r.label,['None','Mild','Moderate','Severe'][Math.min(Math.floor((a+b+c+d)/3),3)]+' distress range');assert.equal(r.attention,false)
+ }
+})
+test('K6 reports total only, without locally unverified cutoff',()=>{
+ const r=score('k6',[4,3,2,1,0,4]);assert.equal(r.total,14);assert.equal(r.subscales,null);assert.match(r.label,/cannot establish a condition/);assert.equal(r.attention,false)
+})

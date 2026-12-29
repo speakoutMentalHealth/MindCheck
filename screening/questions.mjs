@@ -20,3 +20,7 @@ export const items={
     "Feeling afraid as if something awful might happen."
   ]
 }
+// Licensed PHQ-4 uses the first two GAD-7 items, then the first two PHQ-9 items.
+items.phq4=[...items.gad.slice(0,2),...items.phq.slice(0,2)]
+// K6 core, past 30 days. Based on Kessler's English self-report form.
+items.k6=['Nervous?','Hopeless?','Restless or fidgety?','So depressed that nothing could cheer you up?','That everything was an effort?','Worthless?']

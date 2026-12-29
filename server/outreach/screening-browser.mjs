@@ -45,7 +45,7 @@ try{
   await audit(p,'Private tools '+width)
   const requests=[]
   p.on('request',r=>requests.push(r.url()))
-  for(const [id,max,total] of [['phq',3,27],['gad',3,21],['who',5,25],['pss',4,24]]){
+  for(const [id,max,total] of [['phq',3,27],['gad',3,21],['who',5,25],['pss',4,24],['phq4',3,12],['k6',4,24]]){
    await p.locator('#'+id).click()
    if(['who','pss'].includes(id)){
     assert.equal(await p.locator('fieldset').count(),0)
@@ -69,6 +69,8 @@ try{
    await p.locator('#show').click()
    assert((await p.locator('#result').innerText()).includes('· '+total+' /'))
    assert.equal(await p.locator('#result a[href="tel:+2348118103510"]').count(),1)
+   if(id==='phq4')assert((await p.locator('#result').innerText()).includes('Anxiety subscore: 6/6'))
+   if(id==='k6')assert((await p.locator('#result').innerText()).includes('cannot establish a condition'))
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    if(id==='phq'){
     await p.click('#continueCheck')
