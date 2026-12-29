@@ -20,3 +20,24 @@ test('Safety depends on PHQ-9 item nine even when total is low',()=>{
  for(const n of [0,1,2,3])assert.equal(score('phq',[0,0,0,0,0,0,0,0,n]).attention,n>0)
  assert.equal(score('pss',[0,0,0,4,4,0,4,4,0,0]).total,0)
 })
+
+test('PHQ-4 validates both subscores and four published total ranges',()=>{
+ for(let a=0;a<4;a++)for(let b=0;b<4;b++)for(let c=0;c<4;c++)for(let d=0;d<4;d++){
+  const r=score('phq4',[a,b,c,d]);assert.deepEqual(r.subscales,{anxiety:a+b,depression:c+d});assert.equal(r.label,['None','Mild','Moderate','Severe'][Math.min(Math.floor((a+b+c+d)/3),3)]+' distress range');assert.equal(r.attention,false)
+ }
+})
+test('K6 reports total only, without locally unverified cutoff',()=>{
+ const r=score('k6',[4,3,2,1,0,4]);assert.equal(r.total,14);assert.equal(r.subscales,null);assert.match(r.label,/cannot establish a condition/);assert.equal(r.attention,false)
+})
+
+import {scoreHealthyDays} from '../../screening/healthy-days.mjs'
+test('CDC Healthy Days estimates are bounded and nonresponse is not a zero',()=>{
+ for(let a=0;a<=30;a++)for(let b=0;b<=30;b++){
+  const r=scoreHealthyDays(2,a,b,0);assert.equal(r.healthyDays,30-Math.min(30,a+b));assert.equal(r.unhealthyDays,Math.min(30,a+b));assert.equal(r.rating,'Good')
+ }
+ assert.equal(scoreHealthyDays(0,0,0,undefined).activity,0)
+ for(const value of [undefined,null,NaN,'0',-1,31,4.5]){
+  assert.throws(()=>scoreHealthyDays(1,value,1,0));assert.throws(()=>scoreHealthyDays(1,1,value,0));assert.throws(()=>scoreHealthyDays(1,1,1,value))
+ }
+ assert.throws(()=>scoreHealthyDays(5,1,1,0))
+})
