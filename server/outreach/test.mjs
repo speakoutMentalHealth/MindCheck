@@ -168,3 +168,51 @@ test('Tracking requires the full key and withdrawal cannot undo review',()=>{
  assert.throws(()=>status(code))
  db.close()
 })
+test('Restricted notification feed, rotation, expiry and revocation',()=>{
+ const admin='a'.repeat(64)
+ const {db,route:r}=service(':memory:',null,'https://test.invalid',createHash('sha256').update(admin).digest('hex'))
+ const issue=()=>r('alert-enable',{confirm:true},admin).access
+ const key=issue(),feed=k=>r('alert-feed',{},k)
+ assert.equal(feed(key).count,0)
+ r('apply',{name:'Private NGO',tier:'Community'},'')
+ assert.deepEqual(Object.keys(feed(key)),['count','revision'])
+ assert.equal(feed(key).count,1)
+ assert.ok(r('dashboard',{},admin).mail.seen)
+ for(const path of ['dashboard','alert-enable','alert-disable'])assert.throws(()=>r(path,{confirm:true},key))
+ const next=issue()
+ assert.throws(()=>feed(key))
+ db.exec('UPDATE alert_keys SET expires=0')
+ assert.throws(()=>feed(next))
+ const last=issue()
+ r('alert-disable',{confirm:true},admin)
+ assert.throws(()=>feed(last))
+ db.close()
+})
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+test('Email installation, digest cooldown, retry and fixed recipient',()=>{
+ const src=readFileSync(new URL('../../outreach/app.js',import.meta.url),'utf8').split('// Email script start')[1].split('// Email script end')[0]
+ const props={MINDCHECK_ALERT_KEY:'mc_alert_'+'a'.repeat(48)},sent=[],triggers=[]
+ let revision='a',now=5000000,status=200
+ const ctx={Date:{now:()=>now},Session:{getEffectiveUser:()=>({getEmail:()=> 'Speaaakout@gmail.com'})},
+ LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
+ PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperties:v=>Object.assign(props,v)})},
+ UrlFetchApp:{fetch:()=>({getResponseCode:()=>status,getContentText:()=>JSON.stringify({count:2,revision})})},
+ MailApp:{sendEmail:(...args)=>sent.push(args)},ScriptApp:{getProjectTriggers:()=>triggers,newTrigger:name=>({timeBased:()=>({everyMinutes:n=>({create:()=>triggers.push({getHandlerFunction:()=>name,n})})})})}}
+ runInNewContext(src,ctx)
+ ctx.installMindCheckAlerts()
+ assert.equal(triggers[0].n,15)
+ assert.equal(sent[0][0],'speaaakout@gmail.com')
+ ctx.checkMindCheckAlerts({})
+ revision='b'
+ ctx.checkMindCheckAlerts({})
+ assert.equal(sent.length,1)
+ now+=3600001
+ status=503
+ assert.throws(()=>ctx.checkMindCheckAlerts())
+ status=200
+ ctx.checkMindCheckAlerts()
+ now+=3600001
+ ctx.checkMindCheckAlerts()
+ assert.equal(sent.length,2)
+})

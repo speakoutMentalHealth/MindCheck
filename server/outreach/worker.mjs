@@ -76,9 +76,10 @@ export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname
  if(path==='/')return Response.redirect(url.origin+'/outreach/',302)
  if(path.startsWith('/outreach/api/')){
-  if(request.method!=='POST'||request.headers.get('origin')!==url.origin||request.headers.get('content-type')!=='application/json')return unavailable(403)
+  const feed=path==='/outreach/api/alert-feed'&&!request.headers.has('origin')&&request.headers.get('authorization')?.startsWith('Bearer mc_alert_')
+  if(request.method!=='POST'||(!feed&&request.headers.get('origin')!==url.origin)||request.headers.get('content-type')?.split(';')[0]!=='application/json')return unavailable(403)
   if(!request.headers.has('content-length')||Number(request.headers.get('content-length'))>100000)return unavailable(413)
-  if(!/^\/outreach\/api\/(status|education-status|education|apply|application-status|cancel-application|dashboard|issue|revoke|suspend|decide|event|visit|toggle|create|logo)$/.test(path))return unavailable(404)
+  if(!/^\/outreach\/api\/(status|alert-feed|alert-enable|alert-disable|education-status|education|apply|application-status|cancel-application|dashboard|issue|revoke|suspend|decide|event|visit|toggle|create|logo)$/.test(path))return unavailable(404)
   return env.REGISTRY.get(env.REGISTRY.idFromName('speakout-outreach-v1')).fetch(request)
  }
  if(request.method!=='GET'||!/^\/outreach\/(index\.html|style\.css|app\.js|qr\.js|LICENSE\.txt)?$/.test(path))return unavailable(404)

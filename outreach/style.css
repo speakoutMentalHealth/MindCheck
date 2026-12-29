@@ -41,3 +41,11 @@ dialog strong,.item,main h1{overflow-wrap:anywhere}
  .layout aside nav button:focus-visible{outline-offset:-3px}
  .layout aside nav button[aria-current]:focus-visible{outline-color:#104537!important}
 }
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px}
+.stats>div,.mailStatus{padding:1.2rem;border-radius:18px;color:#124a40;background:#dcf4e8;border:1px solid #badfd1}
+.stats strong{display:block;font-size:2rem;letter-spacing:-.04em}
+.partnerRow[hidden]{display:none}
+.card ol{padding-left:1.3rem;overflow-wrap:anywhere}
+.card li{margin-block:.8rem}
+.card textarea[readonly]{display:block;width:100%;min-width:0;padding:12px;border-radius:12px;font:14px/1.6 monospace;color:#173d37;background:#f6faf8}
