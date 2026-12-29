@@ -23,19 +23,23 @@ dialog.onclose=()=>{dialog.replaceChildren();clearTimeout(timer)}
 function fail(e){const el=dialog.open?dialog.querySelector('.error'):$('.error');if(el)el.textContent=e.message;else tell(e.message)}
 async function api(path,body={},credential=token){
  if(!live)throw Error('Open the organisation workspace to continue.')
+ const generation=session
  const headers={'Content-Type':'application/json'}
  if(credential)headers.Authorization='Bearer '+credential
  const r=await fetch('/outreach/api/'+path,{method:'POST',headers,body:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
+ if(generation!==session)throw Error('This session has ended.')
  if(r.status===403&&['application-status','cancel-application'].includes(path))throw Error('Check the original application key. Tracking ends 30 days after submission.')
  if(r.status===409&&path==='cancel-application')throw Error('The application has already been reviewed. Check its status again.')
  if(r.status===401){logout();throw Error('Access unavailable. Check your key or sign in again. Pending applications need approval.')}
  if(r.status===429)throw Error('Too many requests. Please wait before trying again.')
  if(r.status===503)throw Error('Registration awaits administrator activation. Please contact SpeakOut.')
  if(!r.ok)throw Error(r.status===404?'This event is closed or unavailable.':'Could not complete this request. Check access and try again.')
- return r.json()
+ const value=await r.json()
+ if(generation!==session)throw Error('This session has ended.')
+ return value
 }
 const adminOrigin='https://speakoutmentalhealth.org'
-let authPopup=null
+let authPopup=null,lastSync=0,session=0
 window.addEventListener('message',event=>{
  if(!live||location.hostname!=='mindcheck-outreach.speakout-platform-api.workers.dev'||!authPopup||event.origin!==adminOrigin||event.source!==authPopup||event.data?.type!=='speakout-outreach-auth'||typeof event.data.token!=='string'||!$('#login'))return
  authPopup=null
@@ -63,8 +67,16 @@ function signIn(){
  slot.innerHTML=state.applications?'<p>Apply with your organisation’s public details. Professional and Enterprise plans require a quote and manual approval.</p>'+button('apply','Apply for access','light'):'<p>Applications are closed. Contact SpeakOut for partnership enquiries.</p>'
  }).catch(()=>{slot.innerHTML='<p>Could not check availability. Check your connection and retry.</p>'+button('retry','Retry')})
 }
-function logout(){document.title=normalTitle;authPopup=null;token='';data=null;view='Overview';chosen='';dialog.close();signIn()}
-async function refresh(){if(live){const current=token;const fresh=await api('dashboard');if(current!==token)return;data=fresh}render()}
+function clearSession(){
+ session++
+ document.title=normalTitle
+ clearTimeout(toastTimer)
+ $('#notice').textContent=''
+ lastSync=0
+ authPopup=null;token='';data=null;view='Overview';chosen='';dialog.close();dialog.replaceChildren()
+}
+function logout(){clearSession();signIn()}
+async function refresh(){if(live){const current=token;const fresh=await api('dashboard');if(current!==token)return;data=fresh;lastSync=Date.now()}render()}
 const status=e=>`<span class="pill ${e.open?'':'amber'}">${e.open?'Open':'Closed'}</span>`
 const total=()=>data.events.reduce((v,e)=>v+e.visits,0)
 const eventBy=id=>data.events.find(e=>e.id===id)
@@ -103,7 +115,7 @@ function render(){
  root.innerHTML=`<div class="layout"><aside>${brand}<nav aria-label="Organisation">${Object.keys(pages).map(k=>`<button data-act="nav" data-id="${k}" ${view===k?'aria-current="page"':''}>${icon(k)}${k}</button>`).join('')}</nav><div class="sidebarBottom">${button('guide','Offline field guide','light')}<a href="${home}">← Back to MindCheck</a></div></aside>
  <main id="main" tabindex="-1"><div class="bar top"><div class="row">${logo(data.org)}<b>${esc(data.org.name)}</b></div><div class="row"><span class="pill">${esc(data.role)}</span>${button('logout','Sign out')}</div></div>
  <div class="bar"><h1>${view==='Overview'?(data.role==='administrator'?'Super Admin Control Centre':data.role==='clinician'?'Clinical dashboard':'Outreach overview'):view}</h1>${manager()&&['Events','Overview'].includes(view)?button('new','＋ New event',''):''}</div>
- ${pages[view]()}<section class="bar"><small>${'Updated '+new Date().toLocaleTimeString()+' · Refreshes every 30 seconds'}</small><a href="${home}">MindCheck ↗</a></section><div class="error" role="alert"></div></main></div>`
+ ${pages[view]()}<section class="bar"><small id="syncTime">${syncLabel()}</small>${button('sync','Refresh now')}<a href="${home}">MindCheck ↗</a></section><div class="error" role="alert"></div></main></div>`
 }
 const input=(label,name,type='text',extra='')=>`<label>${label}<input required type="${type}" name="${name}" ${extra}></label>`
 function form(id,fields,action){return `<form class="stack" id="${id}">${fields}<div role="alert" class="error"></div><button>${action}</button></form>`}
@@ -174,6 +186,7 @@ async function action(act,id){
  case 'nav':view=id;chosen='';render();$('#main').focus();break
  case 'close':dialog.close();break
  case 'logout':logout();break
+ case 'sync':await refresh();if(token){$('#main').focus();tell('Dashboard updated.')}break
  case 'guide':guide();break
  case 'field':download([...dialog.querySelectorAll('li')].map((el,i)=>(i+1)+'. '+el.textContent).join('\n\n'),'MindCheck-field-guide.txt','text/plain');break
  case 'retry':signIn();break
@@ -228,7 +241,7 @@ async function submit(f){
   await api('cancel-application',{confirm:true},key)
   if(dialog.open&&f.isConnected)modal('Application withdrawn','<p>The pending application and facility details have been removed.</p>')
   return}
- case 'login':token=values.key.trim();f.reset();await refresh();return
+ case 'login':active=Date.now();token=values.key.trim();f.reset();await refresh();return
  case 'visit':{
  if(live){const k='mc-checkin-'+eventInfo.id,nonce=sessionStorage.getItem(k)||crypto.randomUUID();sessionStorage.setItem(k,nonce);await api('visit',{event:eventInfo.id,nonce,adult:true,consent:true})}
  f.replaceWith(document.createTextNode('Check-in recorded. Thank you.'));return}
@@ -262,8 +275,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('submit',e=>{e.preventDefault();perform(()=>submit(e.target))})
 document.addEventListener('change',e=>perform(()=>change(e.target)))
 function start(){
- dialog.close()
- token='';data=null;authPopup=null;const raw=new URLSearchParams(location.hash.slice(1)).get('event')
+ clearSession()
+ const raw=new URLSearchParams(location.hash.slice(1)).get('event')
  const id=/^[A-Za-z0-9_-]{24}$/.test(raw||'')?raw:''
  if(!live){
   const dest='https://mindcheck-outreach.speakout-platform-api.workers.dev/outreach/'+(id?'#event='+id:location.hash==='#facilities'?'#facilities':'')
@@ -276,11 +289,43 @@ function start(){
  else logout()
 }
 window.addEventListener('hashchange',start)
-window.addEventListener('pagehide',()=>{document.title=normalTitle;if(live){token='';data=null;dialog.close();root.replaceChildren()}})
+window.addEventListener('pagehide',()=>{if(live){clearSession();root.replaceChildren()}})
 window.addEventListener('pageshow',e=>{if(e.persisted)start()})
 let active=Date.now()
-for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>active=Date.now())
-if(live)setInterval(()=>{if(!token)return;if(Date.now()-active>900000)return logout();if(!document.hidden&&!dialog.open&&!busy&&(document.activeElement===document.body||document.activeElement.closest('nav')) )perform(async()=>{const previous=JSON.stringify(data),current=token,fresh=await api('dashboard');if(token===current&&previous!==JSON.stringify(fresh)){const focus=document.activeElement.dataset.id;data=fresh;render();if(focus)document.querySelector('nav [aria-current="page"]')?.focus()}})},30000)
+const idleLimit=15*60*1000
+function expireIdle(){
+ if(!token||Date.now()-active<idleLimit)return false
+ logout()
+ tell('Signed out after 15 minutes of inactivity. Sign in to continue.')
+ return true
+}
+function syncLabel(){return 'Last checked '+new Date(lastSync).toLocaleTimeString()+' · Automatic checks pause during editing'}
+for(const event of ['pointerdown','keydown','click','submit','input'])document.addEventListener(event,e=>{
+ if(expireIdle()){e.preventDefault();e.stopImmediatePropagation();return}
+ if(e.isTrusted)active=Date.now()
+},true)
+window.addEventListener('focus',expireIdle)
+document.addEventListener('visibilitychange',expireIdle)
+if(live)setInterval(()=>{
+ if(!token||expireIdle()||document.hidden||dialog.open||busy)return
+ const focused=document.activeElement
+ if(focused!==document.body&&focused!==$('#main')&&!focused.closest('nav'))return
+ perform(async()=>{
+  const current=token,previous=JSON.stringify(data),fresh=await api('dashboard')
+  if(current!==token||expireIdle()||document.hidden||dialog.open||document.activeElement!==focused)return
+  lastSync=Date.now()
+  if(previous===JSON.stringify(fresh)){
+   if($('#syncTime'))$('#syncTime').textContent=syncLabel()
+   return
+  }
+  const pending=d=>d?.applications?.filter(a=>a.stage==='Pending').length
+  const changed=fresh.role==='administrator'&&pending(data)!==pending(fresh)
+  data=fresh;render()
+  if(focused.closest('nav'))document.querySelector('nav [aria-current="page"]')?.focus({preventScroll:true})
+  else if(focused.id==='main')$('#main').focus({preventScroll:true})
+  if(changed)tell(pending(fresh)+' applications awaiting review.')
+ })
+},30000)
 start()
 
 function adminHome(){
