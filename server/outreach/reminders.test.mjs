@@ -25,3 +25,69 @@ test('No real provider traffic, health text or secrets in outcomes',async()=>{
  assert(reminder.length<=160)
  assert.deepEqual(await dispatch(job,now,config,async()=>{throw Error('secret')}),{channel:'whatsapp',state:'unknown'})
 })
+
+import {DatabaseSync} from 'node:sqlite'
+import {deliveryLedger} from './delivery.mjs'
+import {wrapContactKey} from './recovery.mjs'
+import {generateKeyPairSync,privateDecrypt,randomBytes,createHash,constants} from 'node:crypto'
+test('Single claim survives a concurrent retry, fresh consent required after delivery failure',async()=>{
+ const db=new DatabaseSync(':memory:'),q=deliveryLedger(db)
+ const calls=[],id='x'.repeat(24)
+ const run=(extra={})=>q.run(id,now,()=>({...job,...extra}),config,async(url)=>{
+  calls.push(url)
+  return Response.json(url.includes('facebook.com')?{messages:[{id:'wa_123'}]}:{status:'success',code:'BSNG-0000',data:{message_id:'sms_123'}})
+ })
+ assert.deepEqual(await Promise.all([run(),run()]),['accepted','held'])
+ assert.equal(q.verifiedReceipt('sms','wa_123','failed'),false)
+ assert.equal(q.verifiedReceipt('whatsapp','wa_123','failed'),true)
+ assert.equal(q.verifiedReceipt('whatsapp','wa_123','failed'),false)
+ assert.equal(await run({withdrawn:true}),'held')
+ assert.equal(await run({smsConsent:false}),'held')
+ assert.equal(await run(),'accepted')
+ assert.equal(await run(),'held')
+ assert.equal(q.verifiedReceipt('sms','sms_123','delivered'),true)
+ assert.equal(calls.length,2)
+ const rows=JSON.stringify(db.prepare('SELECT * FROM delivery_claims').all())
+ for(const value of [job.to,job.privateNote,'wa_123','sms_123',id])assert(!rows.includes(value))
+ q.purge(job.expires)
+ assert.equal(db.prepare('SELECT count(*) n FROM delivery_claims').get().n,0)
+ db.close()
+})
+test('Unknown provider result stays held across ledger reinitialisation',async()=>{
+ const db=new DatabaseSync(':memory:')
+ let n=0
+ const send=()=>deliveryLedger(db).run('y'.repeat(24),now,()=>job,config,async()=>{n++;throw Error()})
+ assert.equal(await send(),'unknown')
+ assert.equal(await send(),'held')
+ assert.equal(n,1)
+ db.close()
+})
+test('Synthetic offline recovery drill validates destination and restores exactly 32 bytes',async()=>{
+ const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:3072})
+ const der=publicKey.export({type:'spki',format:'der'})
+ const pin={arn:'arn:aws:kms:eu-west-1:000000000000:key/00000000-0000-0000-0000-000000000000',sha256:createHash('sha256').update(der).digest('hex')}
+ const descriptor={KeySpec:'RSA_3072',KeyUsage:'ENCRYPT_DECRYPT',KeyId:pin.arn,PublicKey:der.toString('base64'),EncryptionAlgorithms:['RSAES_OAEP_SHA_256']}
+ const secret=randomBytes(32)
+ await assert.rejects(wrapContactKey(secret,descriptor,{...pin,sha256:'incorrect'}))
+ await assert.rejects(wrapContactKey(secret,{...descriptor,KeyUsage:'SIGN_VERIFY'},pin))
+ const bundle=await wrapContactKey(secret,descriptor,pin)
+ assert(!JSON.stringify(bundle).includes(secret.toString('base64')))
+ const restored=privateDecrypt({key:privateKey,padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'},Buffer.from(bundle.ciphertext,'base64'))
+ assert.deepEqual(restored,secret)
+ secret.fill(0);restored.fill(0)
+})
+
+import {verifiedEvents} from './whatsapp-events.mjs'
+import {createHmac} from 'node:crypto'
+test('Signed notifications restrict account, drop free text, prefer delivery and recognise opt-outs',()=>{
+ const cfg={appSecret:'synthetic secret for tests',accountId:'1234567',phoneId:'3456789'}
+ const value={messaging_product:'whatsapp',metadata:{phone_number_id:cfg.phoneId},
+  messages:[{id:'m1',from:job.to,text:{body:' Stop! '}},{id:'m2',from:job.to,text:{body:'private note'}}],
+  statuses:[{id:'a',status:'sent'},{id:'a',status:'read'},{id:'a',status:'failed'},{id:'b',status:'failed'}]}
+ const bytes=Buffer.from(JSON.stringify({object:'whatsapp_business_account',entry:[{id:cfg.accountId,changes:[{field:'messages',value}]}]}))
+ const sig='sha256='+createHmac('sha256',cfg.appSecret).update(bytes).digest('hex')
+ assert.equal(verifiedEvents(Buffer.concat([bytes,Buffer.from(' ')]),sig,cfg),null)
+ assert.equal(verifiedEvents(bytes,'',cfg),null)
+ for(const field of ['phoneId','accountId'])assert.deepEqual(verifiedEvents(bytes,sig,{...cfg,[field]:'999999'}),{suppress:[],receipts:[]})
+ assert.deepEqual(verifiedEvents(bytes,sig,cfg),{suppress:[{sourceId:'m1',to:job.to}],receipts:[{id:'a',status:'delivered'},{id:'b',status:'failed'}]})
+})
