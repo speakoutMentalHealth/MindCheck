@@ -47,6 +47,13 @@ try{
   p.on('request',r=>requests.push(r.url()))
   for(const [id,max,total] of [['phq',3,27],['gad',3,21],['who',5,25],['pss',4,24]]){
    await p.locator('#'+id).click()
+   if(['who','pss'].includes(id)){
+    assert.equal(await p.locator('fieldset').count(),0)
+    assert(await p.getByText('Open original questionnaire ↗',{exact:true}).isVisible())
+    if(id==='pss')assert((await p.getByText('Open original questionnaire ↗',{exact:true}).getAttribute('href')).endsWith('/pss.html'))
+    await audit(p,'Companion intro '+id+' '+width)
+    await p.locator('#completed').click()
+   } else {assert(!((await p.locator('fieldset').first().innerText()).includes('completed form')))}
    if(id==='phq')await audit(p,'Self-check '+width)
    await p.locator('#show').click()
    assert(await p.locator('#result').isHidden())
@@ -58,9 +65,10 @@ try{
     assert(await p.locator('#support').isHidden())
     assert.equal(await p.locator('progress').getAttribute('value'),'1')
    }
-   await p.evaluate(n=>document.querySelectorAll('fieldset').forEach(f=>f.querySelectorAll('input')[n].click()),max)
+   await p.evaluate(n=>document.querySelectorAll('fieldset').forEach(f=>f.querySelector('input[value="'+n+'"]').click()),max)
    await p.locator('#show').click()
    assert((await p.locator('#result').innerText()).includes('· '+total+' /'))
+   assert.equal(await p.locator('#result a[href="tel:+2348118103510"]').count(),1)
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
    if(id==='phq'){
     await p.click('#continueCheck')
@@ -75,6 +83,7 @@ try{
   assert.deepEqual(errors,[])
   await p.goto(site+'/care/')
   assert(await p.locator('a[href="tel:+2349033126900"]').count())
+  assert(await p.locator('a[href="tel:+2348118103510"]').count())
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await audit(p,'Personal calendar '+width)
   await p.click('#save')
