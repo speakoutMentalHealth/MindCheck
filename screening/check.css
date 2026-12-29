@@ -17,3 +17,5 @@ fieldset{scroll-margin-top:18px}
 #finish{margin-top:10px}
 #result a,.note a{display:inline-block;padding:10px 0}
 @media(max-width:360px){.tools button{padding:12px 9px}.tools button strong{font-size:15px}}
+
+.check-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}.check-head>div{min-width:0}.check-head h2{font-size:clamp(20px,4vw,26px);margin:5px 0 0}.check-head button{flex:0 0 auto;min-height:44px;padding:9px 12px}.mode-label{display:inline-block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#2c6959;font-weight:700}.companion-intro{background:#f1f7f2;padding:16px;border:1px solid #b9d6c7;border-radius:16px}.companion-intro h3{font-size:18px;margin:0 0 8px}.companion-intro ol{padding-left:22px}.companion-intro li{margin:8px 0 14px}.companion-intro .sub{margin:8px 0}.companion-intro a.btn{color:white}.companion-intro .ghost{border:1px solid #a8c7b6;background:white}@media(max-width:350px){.check-head{flex-wrap:wrap}.check-head button{width:100%}}
