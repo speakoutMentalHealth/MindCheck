@@ -21,7 +21,26 @@
    a.innerHTML=`<svg width="24" height="24" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${path}"/></svg><span><strong>${title}</strong><small>${hint}</small></span>`
    row.append(a)
   })
+  const labels={
+   fr:['Organisations','Hôpitaux et centres','Bilans privés'],
+   pcm:['Groups','Hospital & PHC','Private checks'],
+   ha:['Ƙungiyoyi','Asibitoci da PHC','Gwajin sirri'],
+   ig:['Òtù dị iche iche','Ụlọ ọgwụ na PHC','Nlele onwe'],
+   yo:['Àwọn ẹgbẹ́','Ilé ìwòsàn àti PHC','Àyẹ̀wò àdáni']
+  }
+  function refresh(){
+   const lang=typeof window.MindCheckLocale?.current==='function'?window.MindCheckLocale.current():document.documentElement.lang
+   const text=Object.hasOwn(labels,lang)?labels[lang]:null
+   Array.from(row.children).forEach((a,i)=>{
+    const title=text?.[i]||entries[i][1]
+    a.querySelector('strong').textContent=title
+    a.setAttribute('aria-label',text?title:title+' — '+entries[i][2])
+    a.querySelector('small').hidden=!!text
+   })
+  }
   host.prepend(row)
+  refresh()
+  window.addEventListener('mindcheck:languagechange',refresh)
  }
  if(document.readyState==='complete')mount()
  else document.addEventListener('DOMContentLoaded',mount)

@@ -2,7 +2,7 @@
 @media(max-width:920px){.layout{display:block}aside{padding:17px;gap:16px}.sidebarBottom{display:none}nav{display:flex;overflow:auto;padding:4px;gap:4px}nav button{flex:none;padding:10px 12px;gap:7px}main{padding-top:18px}.top{margin-bottom:20px}.split{grid-template-columns:1fr}}
 @media(max-width:600px){.stats{gap:7px}.stats .card{padding:14px 9px;border-radius:14px;font-size:12px}.stats small{font-size:11px}.num{font-size:27px}.hero h2,.hero p{max-width:100%}.art{opacity:.22;width:80%}.bar{gap:8px}.row{gap:8px}.hero .row>*{flex-grow:1}.top{font-size:13px}.hero{padding:21px}.icon{width:17px}.brand{font-size:17px}}
 @media print{aside,.top,button,.btn,nav,#notice,.noprint{display:none!important}.layout,main{display:block;padding:0}.card,.hero{break-inside:avoid;box-shadow:none}.hero,.hero p,.hero small{background:white;color:black}.art{display:none}.qr{width:70mm}}
-@media(max-width:600px){nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:1px;padding:0}nav button{padding:9px 1px;flex-direction:column;gap:4px;font-size:clamp(9px,2.5vw,12px)}aside{padding:16px 10px 10px}aside .brand{margin-left:7px}.top{padding-bottom:14px}.top .row{width:100%;justify-content:space-between}}
+@media(max-width:600px){nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:1px;padding:0}nav button{padding:9px 1px;flex-direction:column;gap:4px;font-size:12px}aside{padding:16px 10px 10px}aside .brand{margin-left:7px}.top{padding-bottom:14px}.top .row{width:100%;justify-content:space-between}}
 @media print{body:has(dialog[open]) #app{display:none}dialog[open]{position:static;max-height:none;border:none;overflow:visible}dialog[open]::backdrop{background:none}}
 :root{color-scheme:light}
 body{background:radial-gradient(ellipse at 12% 0,#e0f1e9,transparent 52%),#f7f7f1}
@@ -19,7 +19,25 @@ body{background:radial-gradient(ellipse at 12% 0,#e0f1e9,transparent 52%),#f7f7f
 [aria-busy=true]{cursor:progress;opacity:.6}
 .layout aside{background:linear-gradient(165deg,#0c493d,#062d29)}.layout .card{box-shadow:0 7px 24px #123c3510}.layout .bar h1{margin:0}.layout .item .row{margin-top:10px}.layout .num{font-variant-numeric:tabular-nums}.layout .top{overflow-wrap:anywhere}
 @media(max-width:760px){.gateway{gap:16px;justify-content:start}.accessGrid{grid-template-columns:1fr;border-radius:22px}.welcome{padding:22px}.welcome .art{position:absolute;right:-9%;width:46%;top:0;height:100%;opacity:.9}.welcome h1{font-size:clamp(26px,6vw,35px);max-width:63%;margin:10px 0 0}.welcome p,.footnote{display:none}.accessPanel{padding:22px}.accessPanel .join{margin-top:17px;padding-top:17px}.accessForm form{margin-top:14px}.accessPanel p{font-size:14px}.gateway .backlink{font-size:13px}.welcome .eyebrow{font-size:10px;letter-spacing:1px}.gateway header{gap:2px}.gateway .brand{margin:0}.gateway .logo{width:36px;height:36px}.owner{margin-top:8px}}
-@media(prefers-reduced-motion:no-preference){button,.btn,.card{transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease}button:active,.btn:active{transform:scale(.98)}dialog[open],.accessGrid{animation:rise .26s ease-out}@keyframes rise{from{opacity:.55;transform:translateY(7px)}}}
+@media(prefers-reduced-motion:no-preference){button,.btn,.card{transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease}button:active,.btn:active{transform:scale(.98)}dialog[open],.accessGrid{animation:rise .26s ease-out}@keyframes rise{from{transform:translateY(7px)}}}
 #briefing li,#modal li{margin-block:.7rem;line-height:1.55}
 #briefing:focus{outline:2px solid #117059;outline-offset:5px}
 @media print{#modal{display:none!important}}
+.accessPanel .ghost,.accessPanel .secret button{background:#e3f1e9;color:#073a31}
+.accessPanel .secret button{border-radius:0 11px 11px 0}
+.accessPanel .owner button{background:#fff;color:#103d33}
+.accessForm>p button{width:100%}
+.join>a{display:block;padding:12px;margin-bottom:16px;border-radius:12px;background:#e7effe;color:#193e70;font-weight:700}
+.hero .ghost,.hero .light{color:#07372d}
+.hero:not(:has(.art)) :is(h2,p){max-width:100%}
+main :is(a,button,select,input,summary):focus-visible{outline:3px solid #125943;outline-offset:3px}
+.hero :focus-visible,aside :focus-visible{outline:3px solid #fbe39c!important}
+dialog strong,.item,main h1{overflow-wrap:anywhere}
+.narrow select{max-width:100%;min-width:0}
+.skip:focus{z-index:20;color:#103d33}
+@media(max-width:600px){
+ .layout aside nav{display:flex;gap:6px;overflow-x:auto;scroll-padding-inline:8px}
+ .layout aside nav button{min-width:74px;padding:9px 10px}
+ .layout aside nav button:focus-visible{outline-offset:-3px}
+ .layout aside nav button[aria-current]:focus-visible{outline-color:#104537!important}
+}

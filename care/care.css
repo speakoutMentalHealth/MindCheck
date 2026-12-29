@@ -1,1 +1,4 @@
 main.narrow{padding-inline:clamp(16px,4vw,34px)}h1{letter-spacing:-.045em}.narrow .hero .hours{font-size:14px;margin:12px 0 0;color:#cdecdb}blockquote{margin:16px 0;padding:14px 17px;border-left:4px solid #28815b;background:#f2f8f2;border-radius:5px}summary{cursor:pointer;font-weight:650;padding:10px 0}label{font-weight:650}input{display:block;margin:8px 0 16px;max-width:100%;min-width:0;appearance:none}footer{margin-top:24px}#status{margin:12px 0}a{font-weight:600}button,.hero .btn{width:100%}
+.quick{padding:2px 12px;border-radius:14px;background:#e5f2e9}
+#reminder{scroll-margin-top:14px}
+#save{margin-top:8px}

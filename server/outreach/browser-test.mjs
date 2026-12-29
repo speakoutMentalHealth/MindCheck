@@ -1,4 +1,5 @@
 // Run with Playwright and Chromium installed on a test machine. No real network or data.
+import {audit} from './accessibility.mjs'
 import {chromium} from 'playwright'
 import {service} from './service.mjs'
 import {randomBytes,createHash} from 'node:crypto'
@@ -16,12 +17,14 @@ try{
  const click=name=>p.getByRole('button',{name,exact:true}).first().click()
  const login=async key=>{await p.goto(base);await p.getByLabel('Access key').fill(key);await click('Open workspace')}
  await p.goto(base)
+ await audit(p,'Organisation login')
  await click('Apply for access')
  await p.getByLabel('Public organisation name').fill('Fictional partner')
  await click('Request review')
  const privateKey=await p.locator('dialog strong').innerText()
  await click('Close')
  await login(admin)
+ await audit(p,'Admin review')
  await click('Review')
  await p.getByLabel('Decision').selectOption('Approve')
  await p.locator('dialog input[type=checkbox]').check()
@@ -32,6 +35,7 @@ try{
  await p.getByText('Fictional partner',{exact:true}).waitFor()
  await click('Sign out')
  await login(owner)
+ await audit(p,'Manager dashboard')
  await click('＋ New event')
  for(const [name,value] of Object.entries({title:'Fictional day',day:'2027-03-12',target:'80',venue:'Example hall'}))await p.locator('[name='+name+']').fill(value)
  await click('Save event');await click('Open event');await click('Link & QR')
@@ -52,6 +56,7 @@ try{
  const receipt=await q.locator('dialog strong').innerText()
  await click('Sign out');await login(clinician)
  await p.getByText('Clinical dashboard',{exact:true}).waitFor()
+ await audit(p,'Clinical dashboard')
  await click('Prepare briefing')
  await p.getByText('Standard briefing').waitFor()
  await click('Start handover')
@@ -76,6 +81,7 @@ try{
  assert.equal(api.route('dashboard',{},clinician).cases.length,0)
  assert.equal(api.route('dashboard',{},owner).events[0].visits,1)
  await p.goto(base+'#facilities')
+ await audit(p,'Facility application')
  await p.getByLabel('Official facility name').fill('Example Medical Centre')
  await p.selectOption('[name=kind]','Federal Medical Centre')
  await p.fill('[name=region]','Nasarawa')

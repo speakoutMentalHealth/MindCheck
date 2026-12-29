@@ -2,24 +2,24 @@ import {nextChannel,dispatch,reminder} from './reminders.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 const now=Date.UTC(2026,11,28,9)
-const job={to:'2348000000000',active:true,verifiedNumber:true,withdrawn:false,adult:true,due:now,expires:now+86400000,whatsappConsent:true,smsConsent:true,waState:'unsent',smsState:'unsent',privateNote:'do not transmit'}
-const config={enabled:true,version:'v25.0',phoneId:'12345678',templateApproved:true,senderApproved:true,smsToken:'synthetic',metaToken:'synthetic'}
+const job={to:'2348000000000',active:true,email:'person@example.invalid',verifiedEmail:true,verifiedNumber:true,withdrawn:false,adult:true,due:now,expires:now+86400000,whatsappConsent:true,emailConsent:true,waState:'unsent',emailState:'unsent',privateNote:'do not transmit'}
+const config={emailReady:true,whatsappReady:true,replyMonitoring:true,sender:'test@speakoutmentalhealth.org',enabled:true,version:'v25.0',phoneId:'12345678',templateApproved:true,senderApproved:true,brevoToken:'synthetic',metaToken:'synthetic'}
 test('Only confirmed failure allows fallback after a WhatsApp attempt',()=>{
  assert.equal(nextChannel(job,now),'whatsapp')
- assert.equal(nextChannel({...job,whatsappConsent:false},now),'sms')
- assert.equal(nextChannel({...job,waState:'failed'},now),'sms')
- for(const delta of [{withdrawn:true},{active:false},{adult:false},{verifiedNumber:false},{to:'invalid'},{expires:now},{due:now+1000},{smsState:'accepted'},{waState:'failed',smsConsent:false},...['unknown','delivered','accepted','read','sending'].map(waState=>({waState}))])assert.equal(nextChannel({...job,...delta},now),null)
+ assert.equal(nextChannel({...job,whatsappConsent:false},now),'email')
+ assert.equal(nextChannel({...job,waState:'failed'},now),'email')
+ for(const delta of [{withdrawn:true},{active:false},{adult:false},{verifiedNumber:false},{to:'invalid'},{expires:now},{due:now+1000},{emailState:'accepted'},{waState:'failed',emailConsent:false},...['unknown','delivered','accepted','read','sending'].map(waState=>({waState}))])assert.equal(nextChannel({...job,...delta},now),null)
  assert.equal(nextChannel(job,now+10*3600000),null)
 })
 test('No real provider traffic, health text or secrets in outcomes',async()=>{
  const calls=[]
  const send=async(url,init)=>{
   calls.push(JSON.parse(init.body))
-  return Response.json(url.includes('facebook.com')?{messages:[{id:'wa'}]}:{status:'success',code:'BSNG-0000',data:{message_id:'sms'}})
+  return Response.json(url.includes('facebook.com')?{messages:[{id:'wa'}]}:{messageId:'email'})
  }
  assert.equal((await dispatch(job,now,{},send)).state,'held')
  assert.equal((await dispatch(job,now,config,send)).id,'wa')
- assert.equal((await dispatch({...job,waState:'failed'},now,config,send)).id,'sms')
+ assert.equal((await dispatch({...job,waState:'failed'},now,config,send)).id,'email')
  assert.equal(calls.length,2)
  assert(!JSON.stringify(calls).includes(job.privateNote))
  assert(reminder.length<=160)
@@ -35,20 +35,20 @@ test('Single claim survives a concurrent retry, fresh consent required after del
  const calls=[],id='x'.repeat(24)
  const run=(extra={})=>q.run(id,now,()=>({...job,...extra}),config,async(url)=>{
   calls.push(url)
-  return Response.json(url.includes('facebook.com')?{messages:[{id:'wa_123'}]}:{status:'success',code:'BSNG-0000',data:{message_id:'sms_123'}})
+  return Response.json(url.includes('facebook.com')?{messages:[{id:'wa_123'}]}:{messageId:'email_123'})
  })
  assert.deepEqual(await Promise.all([run(),run()]),['accepted','held'])
- assert.equal(q.verifiedReceipt('sms','wa_123','failed'),false)
+ assert.equal(q.verifiedReceipt('email','wa_123','failed'),false)
  assert.equal(q.verifiedReceipt('whatsapp','wa_123','failed'),true)
  assert.equal(q.verifiedReceipt('whatsapp','wa_123','failed'),false)
  assert.equal(await run({withdrawn:true}),'held')
- assert.equal(await run({smsConsent:false}),'held')
+ assert.equal(await run({emailConsent:false}),'held')
  assert.equal(await run(),'accepted')
  assert.equal(await run(),'held')
- assert.equal(q.verifiedReceipt('sms','sms_123','delivered'),true)
+ assert.equal(q.verifiedReceipt('email','email_123','delivered'),true)
  assert.equal(calls.length,2)
  const rows=JSON.stringify(db.prepare('SELECT * FROM delivery_claims').all())
- for(const value of [job.to,job.privateNote,'wa_123','sms_123',id])assert(!rows.includes(value))
+ for(const value of [job.email,job.to,job.privateNote,'wa_123','email_123',id])assert(!rows.includes(value))
  q.purge(job.expires)
  assert.equal(db.prepare('SELECT count(*) n FROM delivery_claims').get().n,0)
  db.close()
@@ -90,4 +90,27 @@ test('Signed notifications restrict account, drop free text, prefer delivery and
  assert.equal(verifiedEvents(bytes,'',cfg),null)
  for(const field of ['phoneId','accountId'])assert.deepEqual(verifiedEvents(bytes,sig,{...cfg,[field]:'999999'}),{suppress:[],receipts:[]})
  assert.deepEqual(verifiedEvents(bytes,sig,cfg),{suppress:[{sourceId:'m1',to:job.to}],receipts:[{id:'a',status:'delivered'},{id:'b',status:'failed'}]})
+})
+
+test('Email without a phone requires separate permission, verified inbox and monitored replies',async()=>{
+ const only={...job,to:undefined,verifiedNumber:false,whatsappConsent:false}
+ let calls=0
+ const transport=async(url,opts)=>{
+  calls++
+  assert.equal(url,'https://api.brevo.com/v3/smtp/email')
+  const data=JSON.parse(opts.body)
+  assert.deepEqual(data.to,[{email:only.email}])
+  assert(!opts.body.includes(job.privateNote))
+  assert(!opts.body.includes(job.to))
+  assert.equal(opts.headers['api-key'],config.brevoToken)
+  return Response.json({messageId:'email-001'})
+ }
+ for(const delta of [{emailConsent:false},{verifiedEmail:false},{email:'one@two.ng\r\nBCC: x@y.ng'},{withdrawn:true}]){
+  assert.equal((await dispatch({...only,...delta},now,config,transport)).state,'held')
+ }
+ for(const delta of [{replyMonitoring:false},{emailReady:false},{senderApproved:false},{enabled:false}]){
+  assert.equal((await dispatch(only,now,{...config,...delta},transport)).state,'held')
+ }
+ assert.equal((await dispatch(only,now,config,transport)).state,'accepted')
+ assert.equal(calls,1)
 })

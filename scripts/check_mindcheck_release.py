@@ -13,7 +13,7 @@ i18n = (ROOT / "js/mindcheck-i18n.js").read_text(encoding="utf-8")
 sw = (ROOT / "sw.js").read_text(encoding="utf-8")
 css = (ROOT / "mc-theme.css").read_text(encoding="utf-8")
 failures = []
-EXPECTED_CACHE = "mc-v80-integrated-ai-20261224"
+EXPECTED_CACHE = "mc-v81-private-care-20261229"
 
 def check(name, condition):
     print(("PASS" if condition else "FAIL") + ": " + name)

@@ -30,7 +30,8 @@ jobs:
           CHECK_PUBLIC: ${{ github.event_name == 'push' }}
       - name: Install isolated test browser
         run: |
-          npm install --prefix server/outreach --ignore-scripts --no-save --no-audit playwright@1.56.1
+          npm install --prefix server/outreach --ignore-scripts --no-save --no-audit playwright@1.56.1 axe-core@4.10.3
           server/outreach/node_modules/.bin/playwright install --with-deps chromium
       - run: node server/outreach/browser-test.mjs
       - run: node server/outreach/screening-browser.mjs
+        if: ${{ !cancelled() }}

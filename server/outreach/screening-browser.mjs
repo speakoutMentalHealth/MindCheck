@@ -1,9 +1,10 @@
+import {audit} from './accessibility.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined})
 try{
- for(const width of [375,1366]){
+ for(const width of [320,390,1366]){
   const p=await b.newPage({viewport:{width,height:844},serviceWorkers:'block'})
   const site='https://local.test'
   const errors=[]
@@ -20,13 +21,16 @@ try{
    }catch{await r.abort()}
   })
   await p.goto(site+'/screening/')
-  await p.waitForURL('**/age-entry.html')
+  await p.waitForURL('**/age-entry.html?next=private-screening')
   const skip=p.getByText('Skip intro',{exact:true})
   if(await skip.isVisible())await skip.click()
   await p.locator('[data-choice=adult]').click()
   await p.locator('#birthdate').fill('1990-01-01')
   await p.getByText('Continue',{exact:true}).click()
-  await p.waitForURL('**/index.html*')
+  await p.waitForURL('**/screening/')
+  await p.locator('#phq').waitFor()
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await p.goto(site+'/index.html')
   await p.locator('.mc-primary-action').click()
   await p.locator('#mcOpenJourney').click()
   await p.locator('.mc-plan select').selectOption({index:1})
@@ -38,20 +42,32 @@ try{
   await p.goto(site+'/assessment-centre.html')
   await p.locator('a[href="screening/"]').click()
   await p.locator('#phq').waitFor()
+  await audit(p,'Private tools '+width)
   const requests=[]
   p.on('request',r=>requests.push(r.url()))
   for(const [id,max,total] of [['phq',3,27],['gad',3,21],['who',5,25],['pss',4,24]]){
    await p.locator('#'+id).click()
+   if(id==='phq')await audit(p,'Self-check '+width)
    await p.locator('#show').click()
    assert(await p.locator('#result').isHidden())
    if(id==='phq'){
     await p.locator('input[name=q8][value="1"]').check()
     assert(await p.locator('#support').isVisible())
+    await p.click('#continueCheck')
+    await p.locator('input[name=q8][value="0"]').check()
+    assert(await p.locator('#support').isHidden())
+    assert.equal(await p.locator('progress').getAttribute('value'),'1')
    }
    await p.evaluate(n=>document.querySelectorAll('fieldset').forEach(f=>f.querySelectorAll('input')[n].click()),max)
    await p.locator('#show').click()
    assert((await p.locator('#result').innerText()).includes('· '+total+' /'))
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+   if(id==='phq'){
+    await p.click('#continueCheck')
+    assert(await p.locator('#result').evaluate(el=>el===document.activeElement))
+   }
+   await p.locator('input[name=q0][value="0"]').check()
+   assert(await p.locator('#result').isHidden())
    await p.locator('#finish').click()
    assert.equal(await p.locator('input').count(),0)
   }
@@ -60,6 +76,7 @@ try{
   await p.goto(site+'/care/')
   assert(await p.locator('a[href="tel:+2349033126900"]').count())
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await audit(p,'Personal calendar '+width)
   await p.click('#save')
   assert.match(await p.innerText('#status'),/future/)
   await p.fill('#when','2098-01-01T12:00')
@@ -74,6 +91,17 @@ try{
   assert(repeat.includes('TRIGGER:-PT15M'))
   assert.doesNotMatch(ics,/mindcheck|nagari|234903/i)
   assert.deepEqual(errors,[])
+  if(width===390){
+   await p.evaluate(()=>sessionStorage.clear())
+   await p.goto(site+'/screening/')
+   await p.waitForURL('**/age-entry.html?next=private-screening')
+   if(await skip.isVisible())await skip.click()
+   await p.locator('[data-choice=adult]').click()
+   await p.locator('#birthdate').fill((new Date().getFullYear()-14)+'-01-01')
+   await p.getByText('Continue',{exact:true}).click()
+   await p.waitForURL('**/youth.html*')
+   assert.equal(await p.locator('#phq').count(),0)
+  }
   await p.close()
   console.log('Local screening checks passed at width',width)
  }

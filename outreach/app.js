@@ -260,7 +260,7 @@ function start(){
   location.replace(dest);return
  }
  if(location.hash==='#facilities'){facilityPage();return}
- if(raw&&raw!=='demo'&&!id){root.innerHTML='<main class="narrow"><h1>Invitation expired</h1><p>Ask the organiser for a current invitation.</p><a href="'+home+'">Open MindCheck</a></main>';return}
+ if(raw&&raw!=='demo'&&!id){root.innerHTML='<main id="main" tabindex="-1" class="narrow"><h1>Invitation expired</h1><p>Ask the organiser for a current invitation.</p><a href="'+home+'">Open MindCheck</a></main>';return}
  if(id){root.innerHTML='<main>Opening event…</main>';participant(id).catch(()=>root.innerHTML='<main><h1>Event unavailable</h1><p>Check your connection or ask the organiser for an open invitation.</p><a href="'+home+'">Open MindCheck</a></main>')}
  else logout()
 }
@@ -316,7 +316,7 @@ function facilityDetails(a){
 }
 function facilityPage(){
  const select=(label,key,options)=>'<label>'+label+'<select required name="'+key+'"><option value="">Choose one</option>'+options.map(v=>'<option>'+v+'</option>').join('')+'</select></label>'
- root.innerHTML=`<main class="narrow"><header class="bar">${brand}<a href="#">Staff sign-in</a></header>
+ root.innerHTML=`<main id="main" tabindex="-1" class="narrow"><header class="bar">${brand}<a href="#">Staff sign-in</a></header>
  <section class="hero"><p class="eyebrow">SpeakOut · Health facility network</p><h1>Join as a health facility</h1><p>Bring an outreach to your community or start a referral partnership with SpeakOut.</p></section>
  <p>${button("track","Check application status")}</p><section class="card"><h2>Facility details</h2><p>For authorised representatives only. Use public office details. Leave out patient and personal information.</p>
  ${form('apply',input('Official facility name','name','text','maxlength="70"')+

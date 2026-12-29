@@ -20,7 +20,7 @@ export function deliveryLedger(db){
    if(!snapshot||snapshot.expires-now>30*86400000)return 'held'
    const rows=read.all(ref)
    const state=c=>rows.find(r=>r.channel===c)?.state||'unsent'
-   const job={...snapshot,waState:state('whatsapp'),smsState:state('sms')}
+   const job={...snapshot,waState:state('whatsapp'),emailState:state('email')}
    const channel=nextChannel(job,now)
    if(!channel||!claim.run(ref,channel,job.expires).changes)return 'held'
    // A crash or timeout is held for manual review. It must not trigger a second send.
@@ -33,7 +33,7 @@ export function deliveryLedger(db){
    return outcome.state
   },
   verifiedReceipt(channel,id,status){
-   if(!['whatsapp','sms'].includes(channel)||!['failed','delivered'].includes(status)||typeof id!=='string'||!id)return false
+   if(!['whatsapp','email'].includes(channel)||!['failed','delivered'].includes(status)||typeof id!=='string'||!id)return false
    return receipt.run(status,channel,digest(id)).changes===1
   },
   purge(now){statement('DELETE FROM delivery_claims WHERE expires<=?').run(now)}
