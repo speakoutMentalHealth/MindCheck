@@ -25,6 +25,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
  CREATE TABLE IF NOT EXISTS memberships(staff TEXT PRIMARY KEY, label TEXT, issued INTEGER);
  CREATE TABLE IF NOT EXISTS blocked(org TEXT PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS facilities(application TEXT PRIMARY KEY,kind TEXT,region TEXT,lga TEXT,office TEXT,interest TEXT);
+ CREATE TABLE IF NOT EXISTS alert_keys(slot INTEGER PRIMARY KEY,digest TEXT,expires INTEGER,seen INTEGER);
  CREATE TABLE IF NOT EXISTS counts(event TEXT PRIMARY KEY,n INTEGER);`)
  const one=(q,...a)=>db.prepare(q).get(...a),all=(q,...a)=>db.prepare(q).all(...a),run=(q,...a)=>db.prepare(q).run(...a)
  const crypt=(value,id,open=false)=>contactCipher(key,value,id,open)
@@ -81,11 +82,32 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
    if(facility)run('INSERT INTO facilities VALUES(?,?,?,?,?,?)',hash(code),...facility)
    return {code,reference:hash(code).slice(0,12)}
   }
+  if(path==='alert-feed'){
+   check(typeof token==='string'&&/^mc_alert_[A-Za-z0-9_-]{48}$/.test(token),403)
+   const key=one('SELECT expires FROM alert_keys WHERE slot=1 AND digest=? AND expires>?',hash(token),Date.now())
+   check(key,403)
+   const rows=all("SELECT id FROM applications WHERE stage='Pending' AND created>? ORDER BY id",Date.now()-30*86400000)
+   run('UPDATE alert_keys SET seen=? WHERE slot=1',Date.now())
+   return {count:rows.length,revision:hash(rows.map(r=>r.id).join(','))}
+  }
   if(admin){
+   if(path==='alert-enable'){
+    check(d.confirm===true)
+    const access='mc_alert_'+uid()+uid()
+    run('INSERT OR REPLACE INTO alert_keys VALUES(1,?,?,0)',hash(access),Date.now()+90*86400000)
+    auditAdmin('mail');return {access}
+   }
+   if(path==='alert-disable'){
+    check(d.confirm===true)
+    run('DELETE FROM alert_keys');auditAdmin('mail');return {ok:true}
+   }
    if(path==='dashboard')return {role:'administrator',org:{name:'SpeakOut',tier:'Platform'},events:[],cases:[],
-    applications:all('SELECT a.*, b.org suspended,f.kind,f.region,f.lga,f.office,f.interest FROM applications a LEFT JOIN facilities f ON f.application=a.id LEFT JOIN blocked b ON a.org=b.org ORDER BY a.created DESC LIMIT 500'),
-    members:all('SELECT s.id,s.org,s.role,s.expires,m.label FROM staff s LEFT JOIN memberships m ON s.id=m.staff ORDER BY s.expires DESC LIMIT 500'),
-    activity:all('SELECT action,at FROM audit ORDER BY at DESC LIMIT 30')}
+    mail:one('SELECT expires,seen FROM alert_keys WHERE slot=1 AND expires>?',Date.now())||null,
+    metrics:one(`SELECT count(*) events,coalesce(sum(e.open),0) accepting,
+      coalesce(sum(coalesce(c.n,0)),0)+(SELECT count(*) FROM visits) visits FROM events e LEFT JOIN counts c ON c.event=e.id`),
+    applications:all(`SELECT a.*, b.org suspended,f.kind,f.region,f.lga,f.office,f.interest FROM applications a LEFT JOIN facilities f ON f.application=a.id LEFT JOIN blocked b ON a.org=b.org WHERE a.stage<>'Declined' AND (a.stage<>'Pending' OR a.created>?) ORDER BY a.created DESC`,Date.now()-30*86400000),
+    members:all('SELECT s.id,s.org,s.role,s.expires,m.label FROM staff s LEFT JOIN memberships m ON s.id=m.staff ORDER BY s.expires DESC'),
+    activity:all("SELECT action,at FROM audit WHERE staff='administrator' ORDER BY at DESC LIMIT 30")}
    const id=str(d.id,64)
    if(path==='decide'){
     const a=one("SELECT * FROM applications WHERE id=? AND stage='Pending'",id);check(a&&a.created+30*86400000>Date.now(),409)
@@ -97,7 +119,7 @@ export function createStore(db,key,origin,adminDigest="",googleMode=false){
      run("INSERT INTO staff VALUES(?,?,'manager',?)",id,org,Date.now()+30*86400000)
      run("INSERT INTO memberships VALUES(?,?,?)",id,'Initial manager',Date.now())
     }
-    run("UPDATE applications SET stage=?,org=? WHERE id=?",org?'Approved':'Declined',org,id);auditAdmin(id);return {ok:true}
+    run("UPDATE applications SET stage=?,org=? WHERE id=?",org?'Approved':'Declined',org,id);run('INSERT INTO audit VALUES(?,?,?,?)','administrator',d.decision,id,Date.now());return {ok:true}
    }
    if(path==='issue'){
     check(one('SELECT id FROM orgs WHERE id=?',id),404)
