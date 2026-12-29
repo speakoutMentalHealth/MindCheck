@@ -151,6 +151,10 @@ form.addEventListener('submit',event=>{
  if(actual!==selected){selected=actual;document.querySelectorAll('[data-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.choice===actual)));message.textContent=actual==='adult'?'Your age places you in the 18+ section. Continuing there.':'Your age places you in the Under 18 section. Continuing there.';}
  try{sessionStorage.setItem('mc-age-entry-band',actual);sessionStorage.setItem('mc-age-entry-adult',actual==='adult'?'1':'0');sessionStorage.setItem('mc-age-entry-youth-group',actual==='youth'?(age<13?'child':'teen'):'');}catch(_){message.textContent='Please enable browser session storage to continue safely.';return;}
  const params=new URLSearchParams(location.search);
+ if(actual==='adult'&&params.get('next')==='private-screening'){
+   try{sessionStorage.removeItem('mc-launch-handoff-once');}catch(_){}
+   location.replace('screening/');return;
+ }
  if(actual==='adult'&&params.get('next')==='guide'){
    const next=new URL('guide.html',location.href);
    const topic=params.get('topic');

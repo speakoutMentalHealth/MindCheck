@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 const now=Date.UTC(2026,11,28,9)
 const job={to:'2348000000000',active:true,verifiedNumber:true,withdrawn:false,adult:true,due:now,expires:now+86400000,whatsappConsent:true,smsConsent:true,waState:'unsent',smsState:'unsent',privateNote:'do not transmit'}
-const config={enabled:true,version:'v25.0',phoneId:'12345678',templateApproved:true,senderApproved:true,smsToken:'synthetic',metaToken:'synthetic'}
+const config={allowSms:true,enabled:true,version:'v25.0',phoneId:'12345678',templateApproved:true,senderApproved:true,smsToken:'synthetic',metaToken:'synthetic'}
 test('Only confirmed failure allows fallback after a WhatsApp attempt',()=>{
  assert.equal(nextChannel(job,now),'whatsapp')
  assert.equal(nextChannel({...job,whatsappConsent:false},now),'sms')
@@ -90,4 +90,13 @@ test('Signed notifications restrict account, drop free text, prefer delivery and
  assert.equal(verifiedEvents(bytes,'',cfg),null)
  for(const field of ['phoneId','accountId'])assert.deepEqual(verifiedEvents(bytes,sig,{...cfg,[field]:'999999'}),{suppress:[],receipts:[]})
  assert.deepEqual(verifiedEvents(bytes,sig,cfg),{suppress:[{sourceId:'m1',to:job.to}],receipts:[{id:'a',status:'delivered'},{id:'b',status:'failed'}]})
+})
+
+test('WhatsApp-only mode never sends SMS after a failure or without WhatsApp consent',async()=>{
+ const {allowSms,...waOnly}=config
+ let calls=0
+ for(const options of [{waState:'failed'},{whatsappConsent:false}]){
+  assert.equal((await dispatch({...job,...options},now,waOnly,async()=>{calls++})).state,'held')
+ }
+ assert.equal(calls,0)
 })

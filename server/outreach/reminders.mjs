@@ -15,7 +15,7 @@ export const reminder='SpeakOut: This is the reminder you requested. Please chec
 // A network timeout is ambiguous. Never retry or fall back based on an ambiguous outcome.
 export async function dispatch(job,now,config,transport){
  const channel=nextChannel(job,now)
- if(!channel||config?.enabled!==true||typeof transport!=='function')return {state:'held'}
+ if(!channel||(channel==='sms'&&config?.allowSms!==true)||config?.enabled!==true||typeof transport!=='function')return {state:'held'}
  let url,body,secret
  if(channel==='whatsapp'){
   if(!/^v[0-9]{2}\.0$/.test(config.version)||!/^\d{6,24}$/.test(config.phoneId)||config.templateApproved!==true)return {state:'held'}

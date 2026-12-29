@@ -28,3 +28,5 @@
  body.mc-home-compact #homeSection .mc-dashboard-kicker{display:none!important}
  body.mc-home-compact #homeSection .mc-dashboard-hero h2{font-size:1.32rem!important}
 }
+
+#homeSection .mc-platforms small[hidden]{display:none!important}
