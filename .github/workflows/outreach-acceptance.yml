@@ -34,3 +34,4 @@ jobs:
           server/outreach/node_modules/.bin/playwright install --with-deps chromium
       - run: node server/outreach/browser-test.mjs
       - run: node server/outreach/screening-browser.mjs
+        if: ${{ !cancelled() }}
