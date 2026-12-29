@@ -76,3 +76,18 @@ test('Synthetic offline recovery drill validates destination and restores exactl
  assert.deepEqual(restored,secret)
  secret.fill(0);restored.fill(0)
 })
+
+import {verifiedEvents} from './whatsapp-events.mjs'
+import {createHmac} from 'node:crypto'
+test('Signed notifications restrict account, drop free text, prefer delivery and recognise opt-outs',()=>{
+ const cfg={appSecret:'synthetic secret for tests',accountId:'1234567',phoneId:'3456789'}
+ const value={messaging_product:'whatsapp',metadata:{phone_number_id:cfg.phoneId},
+  messages:[{id:'m1',from:job.to,text:{body:' Stop! '}},{id:'m2',from:job.to,text:{body:'private note'}}],
+  statuses:[{id:'a',status:'sent'},{id:'a',status:'read'},{id:'a',status:'failed'},{id:'b',status:'failed'}]}
+ const bytes=Buffer.from(JSON.stringify({object:'whatsapp_business_account',entry:[{id:cfg.accountId,changes:[{field:'messages',value}]}]}))
+ const sig='sha256='+createHmac('sha256',cfg.appSecret).update(bytes).digest('hex')
+ assert.equal(verifiedEvents(Buffer.concat([bytes,Buffer.from(' ')]),sig,cfg),null)
+ assert.equal(verifiedEvents(bytes,'',cfg),null)
+ for(const field of ['phoneId','accountId'])assert.deepEqual(verifiedEvents(bytes,sig,{...cfg,[field]:'999999'}),{suppress:[],receipts:[]})
+ assert.deepEqual(verifiedEvents(bytes,sig,cfg),{suppress:[{sourceId:'m1',to:job.to}],receipts:[{id:'a',status:'delivered'},{id:'b',status:'failed'}]})
+})
